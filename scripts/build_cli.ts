@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * `npm run build:cli`: bundles the CLI with rolldown into one JavaScript file for npm,
- * `packages/cli/dist/quaso.mjs`, that runs on Node.js 22.13 or later, and writes the npm
+ * `packages/cli/dist/quaso.mjs`, that runs on Node.js 26, and writes the npm
  * package around it (`package.json`, `README.md`, `LICENSE`).
  *
  * The build fails if the bundle could start a process (`child_process`, `spawn(`) or
@@ -65,8 +65,8 @@ export function packageJson(
     type: "module",
     bin: { quaso: BUNDLE },
     files: [BUNDLE, "README.md", "LICENSE"],
-    // The first Node.js 22 that has node:sqlite without a flag.
-    engines: { node: ">=22.13" },
+    // The current LTS version, the only one that CI tests.
+    engines: { node: ">=26" },
     keywords: [
       "i18n",
       "l10n",

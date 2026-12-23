@@ -2,7 +2,7 @@
 /**
  * @module
  * The `quaso` command: translate a project's locale files with an LLM and check progress, or
- * exchange them with a Quaso instance. It runs on Node.js 22.13 or later, with only `node:`
+ * exchange them with a Quaso instance. It runs on Node.js 26, with only `node:`
  * built-ins and web APIs.
  *
  * ```sh

@@ -17,8 +17,10 @@ npm run cf:dev
 Wrangler builds the container from `deploy/Dockerfile`, and runs D1 and R2 on your computer. Open
 <http://localhost:8787/setup> and enter the setup key from `.dev.vars`.
 
-The file `packages/cloudflare/wrangler.jsonc` is only for this work. People who deploy Quaso get
-`deploy/cloudflare/wrangler.jsonc`. If you change a binding or a compatibility setting, change both files.
+The file `packages/cloudflare/wrangler.jsonc` is only for this work. People who deploy Quaso copy
+`deploy/cloudflare/wrangler.example.jsonc`. If you change a binding or a compatibility setting, change both files: a
+test compares them. An update does not change the copies that people already have, so describe the new lines in
+`CHANGELOG.md`.
 
 ## Test a change
 
@@ -30,8 +32,8 @@ npm run cf:test -- test/controller.test.ts
 npm run cf:check
 ```
 
-`npm run cf:check` compares the generated files, checks the types, runs the tests in Cloudflare's runtime, and
-builds the npm package. After some changes, you must write a generated file again:
+`npm run cf:check` compares the generated files, checks the types, and runs the tests in Cloudflare's runtime. After
+some changes, you must write a generated file again:
 
 | You changed                                          | Run this              |
 | ---------------------------------------------------- | --------------------- |
@@ -42,26 +44,26 @@ Look at the difference before you commit it. The tests run a stand-in for the co
 real start, sleep and image download on Cloudflare. The [staging server](testing.md#test-each-release-on-cloudflare)
 covers these.
 
-## Test the npm package
+## Test the deploy
 
-The published package holds the built Worker, the website and the example files from `deploy/cloudflare`. Build it
-with the name of a Docker Hub image, and pack it:
-
-```sh
-QUASO_IMAGE=<owner>/quaso npm run build:cloudflare
-npm pack --pack-destination /tmp ./packages/cloudflare/dist
-```
-
-Then follow the steps of the guide in an empty folder outside the repository, with the packed file in place of the
-package name. The last command shows what a deploy would upload, and uploads nothing:
+People deploy from a clone of a published version: Wrangler builds the Worker and the website from the source. To
+follow the same steps with your change, commit it, clone your repository, and give the clone a version of its own:
 
 ```sh
-npm install --save-exact /tmp/quaso-i18n-cloudflare-*.tgz
-cp node_modules/@quaso-i18n/cloudflare/example/* .
-npx wrangler deploy --dry-run --containers-rollout none
+git clone . /tmp/quaso
+cd /tmp/quaso
+git tag v0.0.1
+npm ci
+cd deploy/cloudflare
+sed 's/:VERSION/:0.0.1/' wrangler.example.jsonc > wrangler.jsonc
+npx wrangler deploy --dry-run
 ```
 
-The workflow `cloudflare.yml` runs the same steps for each pull request.
+The last command shows what a deploy would upload, and uploads nothing. The workflow `cloudflare.yml` does the same
+for each pull request.
+
+The build starts with `scripts/check_cloudflare_version.ts`. It stops the deploy if the version on the `"image"` line
+is not the version of the checked-out commit, because the Worker and the server must match.
 
 ## How a request travels
 
@@ -96,7 +98,7 @@ data.
 ## Use a server from the `cf:setup` script
 
 The `npm run cf:setup` command in earlier versions of the repository chose other names. To keep such a server,
-[copy the example files](../deploy-cloudflare.md#deploy), and set these values before you deploy:
+[copy the example file](../deploy-cloudflare.md#deploy), and set these values before you deploy:
 
 | Setting in `wrangler.jsonc`        | Production                                   | Staging                                |
 | ---------------------------------- | -------------------------------------------- | -------------------------------------- |

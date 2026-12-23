@@ -8,7 +8,7 @@ server. Add one when people want to proofread.
 
 ## Start
 
-You need Node.js 22.13 or later, and an API key from
+You need Node.js 26, the current LTS version, and an API key from
 [Google AI Studio](https://aistudio.google.com/apikey) or
 [Claude](https://platform.claude.com/settings/keys). In your game's repository:
 

@@ -1,5 +1,5 @@
 # Optional: `terraform apply` creates the database and the bucket, then runs Wrangler, the only tool
-# that can create the container. Without Terraform, delete this file: Wrangler creates everything.
+# that can create the container. Without Terraform, ignore this file: Wrangler creates everything.
 # Terraform and Wrangler both read CLOUDFLARE_API_TOKEN.
 
 terraform {
@@ -42,18 +42,19 @@ resource "cloudflare_r2_bucket" "quaso" {
   }
 }
 
-# Deploys again when wrangler.jsonc or an installed version changes.
+# Deploys again when wrangler.jsonc or the checked-out commit changes: an update that forgets the
+# image's version then stops with Wrangler's message.
 resource "terraform_data" "deploy" {
   depends_on = [cloudflare_d1_database.quaso, cloudflare_r2_bucket.quaso]
   triggers_replace = [
     sha256(local.config),
-    filesha256("${path.module}/package-lock.json"),
+    try(file("${path.module}/../../.git/HEAD"), ""),
   ]
 
   provisioner "local-exec" {
     working_dir = path.module
     # Only the first deploy needs setup.env: Cloudflare keeps the key. Terraform never reads it.
-    command     = "npm ci && npx wrangler deploy ${fileexists("${path.module}/setup.env") ? "--secrets-file setup.env" : ""}"
+    command     = "npx wrangler deploy ${fileexists("${path.module}/setup.env") ? "--secrets-file setup.env" : ""}"
     environment = { CLOUDFLARE_ACCOUNT_ID = var.account_id }
   }
 }

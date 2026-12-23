@@ -452,7 +452,7 @@ async function openDatabase() {
     const { DatabaseSync } = await import("node:sqlite");
     return sqlOnDatabase(new DatabaseSync(":memory:"));
   } catch {
-    throw new CliError(EXIT.usage, "Working without an instance needs Node.js 22.13 or later.", {
+    throw new CliError(EXIT.usage, "Working without an instance needs Node.js 26.", {
       code: "unsupported_runtime",
       hint: `This is Node.js ${process.versions.node}, which has no node:sqlite module.`,
     });

@@ -16,7 +16,7 @@
     "vite": "8.4.5"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=26"
   },
   "dependencies": {
     "intl-messageformat": "12.1.4"

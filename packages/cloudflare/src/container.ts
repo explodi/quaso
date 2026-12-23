@@ -15,7 +15,6 @@ import { publicOrigin } from "./address.ts";
 import { handleD1 } from "./d1_handler.ts";
 import { handleR2 } from "./r2_handler.ts";
 import { createLogger } from "./log.ts";
-import { versionProblem } from "./version_check.ts";
 
 export function locationHint(value: string | undefined): DurableObjectLocationHint | undefined {
   const hint = value?.trim().toLowerCase();
@@ -227,12 +226,9 @@ export class QuasoContainer extends Container<Env> {
     const response = await this.containerFetch("http://container/healthz");
     const health = (await response.json()) as {
       ok?: unknown;
-      version?: unknown;
       busy?: unknown;
       nextWakeUp?: unknown;
     };
-    const problem = versionProblem(health.version);
-    if (problem) createLogger("controller").error(problem);
     const validWake =
       health.nextWakeUp === null ||
       (typeof health.nextWakeUp === "number" &&

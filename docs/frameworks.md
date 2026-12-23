@@ -4,7 +4,7 @@ Quaso works with every library that loads i18next JSON v4 or ICU MessageFormat f
 your library, run its command, and check the paths in the output. The same config file works with the
 CLI alone and with a server.
 
-You need Node.js 22.13 or later. Install the CLI in your repository first:
+You need Node.js 26, the current LTS version. Install the CLI in your repository first:
 
 ```sh
 npm install --save-dev @quaso-i18n/cli

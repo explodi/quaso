@@ -10,7 +10,7 @@ them.
 
 ## Play
 
-Install [Node.js](https://nodejs.org/) 22.13 or later. Then run these commands in the Quaso repository:
+Install [Node.js](https://nodejs.org/) 26. Then run these commands in the Quaso repository:
 
 ```sh
 cd examples/demo-game

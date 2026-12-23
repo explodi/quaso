@@ -124,20 +124,6 @@ describe("controller sleep and wake-up hooks", () => {
     expect(calls.renewed).toBe(1);
     expect(calls.scheduled).toEqual([{ at: NOW + 60_000, name: "wake" }]);
   });
-  it("logs a server of another version, and lets it sleep as usual", async () => {
-    const logged = vi.spyOn(console, "error").mockReturnValue();
-    const { instance, calls } = controller({
-      ok: true,
-      version: "0.9.7",
-      busy: false,
-      nextWakeUp: null,
-    });
-    await instance.onActivityExpired();
-    expect(logged).toHaveBeenCalledExactlyOnceWith(
-      expect.stringContaining("but the server is Quaso 0.9.7"),
-    );
-    expect(calls.stopped).toBe(1);
-  });
   it("starts on a scheduled wake and tracks the server's next deadline", async () => {
     vi.spyOn(Date, "now").mockReturnValue(NOW);
     const { instance, calls } = controller({ ok: true, busy: false, nextWakeUp: NOW + 86_400_000 });

@@ -25,7 +25,7 @@ scope, and choose **Create API key**. Copy the key: Quaso shows it only once.
 
 ## Connect your repository
 
-Install the CLI in your game's repository. You need Node.js 22.13 or later:
+Install the CLI in your game's repository. You need Node.js 26, the current LTS version:
 
 ```sh
 npm install --save-dev @quaso-i18n/cli

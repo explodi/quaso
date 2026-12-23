@@ -1,5 +1,5 @@
 {
-  "name": "@quaso-i18n/cloudflare",
+  "name": "@quaso/cloudflare",
   "private": true,
   "license": "MIT",
   "description": "Quaso on Cloudflare: a Worker and container controller with private D1 and R2 storage.",

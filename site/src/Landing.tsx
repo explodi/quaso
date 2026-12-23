@@ -377,8 +377,8 @@ export function Landing({ page, site }: LandingProps) {
               cost="About $6.50 a month for a small team, with Cloudflare’s $5 plan included. LLM use is extra."
               link={guide("Deploy on Cloudflare", "deploy-cloudflare.md")}
             >
-              Copy one example config file, and Cloudflare’s own tool deploys it to your account.
-              The server sleeps while nobody uses it.
+              Clone the repository and copy one example config file. Cloudflare’s own tool deploys
+              it to your account, and the server sleeps while nobody uses it.
             </Way>
             <Way
               page={page}

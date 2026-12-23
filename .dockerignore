@@ -11,6 +11,10 @@
 **/.env.*
 **/.dev.vars
 **/.dev.vars.*
+**/setup.env
+**/.terraform
+**/*.tfstate*
+**/*.tfvars
 !**/.env.example
 !**/.dev.vars.example
 .git

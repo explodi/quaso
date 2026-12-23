@@ -13,7 +13,7 @@ export GEMINI_API_KEY="your Gemini API key"
 npx quaso translate
 ```
 
-You need Node.js 22.13 or later and an API key for Google Gemini or Anthropic Claude. The
+You need Node.js 26 and an API key for Google Gemini or Anthropic Claude. The
 [quickstart](quickstart.md) explains each step and shows the commands for Windows.
 
 ## Choose your path
