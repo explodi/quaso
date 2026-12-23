@@ -113,6 +113,10 @@ git grep -e node:26 -e nodejs26
 Change each image name together with its digest. Get the digest with
 `docker buildx imagetools inspect <image>:<tag>`: use the first one that it prints.
 
+Quaso supports the current LTS version of Node.js, and the checks use only that one. When a new major version
+becomes LTS, also change `engines` in the `package.json` files and in `scripts/build_cli.ts`, the `node 26`
+checks in `ci.yml` and in the branch protection, and the version in the guides.
+
 ## Adding a migration
 
 A migration changes the database of a server that is already in use. Never edit a released migration or

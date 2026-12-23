@@ -3,7 +3,7 @@
 Quaso reads your source files, asks a large language model (LLM) for the translations, checks them,
 and writes the files your game loads. This page takes about five minutes and needs no server.
 
-You need Node.js 22.13 or later and an API key from
+You need Node.js 26, the current LTS version, and an API key from
 [Google Gemini](https://aistudio.google.com/apikey) or
 [Anthropic Claude](https://platform.claude.com/settings/keys).
 

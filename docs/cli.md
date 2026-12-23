@@ -16,7 +16,7 @@ This page lists every command, option and exit code. To start, follow
 
 ## Install the CLI
 
-You need Node.js 22.13 or later. Install the CLI in your repository, so that your team and your CI use the
+You need Node.js 26, the current LTS version. Install the CLI in your repository, so that your team and your CI use the
 same version:
 
 ```sh

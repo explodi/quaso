@@ -1,6 +1,6 @@
 # Translate in CI
 
-Quaso runs in every continuous integration (CI) system that has Node.js 22.13 or later. Copy a
+Quaso runs in every continuous integration (CI) system that has Node.js 26. Copy a
 workflow from this page, and each change to your source text opens a pull request with the new
 translations. The first two sections need no server.
 
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - run: npm ci
       - run: npx quaso translate
         env:
@@ -112,7 +112,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
       - run: npm ci
       - run: npx quaso upload --wait
       - run: npx quaso download --overwrite-local
@@ -154,7 +154,7 @@ on the default branch and keeps the changed files as an artifact:
 
 ```yaml
 translate:
-  image: node:24
+  image: node:26
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       changes: ["src/locales/en/**/*", "quaso.config.json"]

@@ -2,8 +2,8 @@
 /**
  * The CLI's end-to-end test for CI's matrix: starts a server in this process,
  * copies the translation fixture to a temporary folder, and runs the built bundle
- * (`npm run build:cli`) through the scenarios with and without it. The bundle runs on the Node that runs this
- * script, or on `--node`, so CI can test the oldest Node the npm package supports:
+ * (`npm run build:cli`) through the scenarios with and without it. The bundle runs on the Node that
+ * runs this script, or on `--node`, to try another version:
  *
  *   node scripts/cli_e2e.ts [--bundle packages/cli/dist/quaso.mjs] [--node /path/to/node]
  */

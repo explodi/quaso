@@ -274,8 +274,6 @@ what to compare, and when to change the domain.
 These messages are normal, and you have nothing to do:
 
 - **`You are in 'detached HEAD' state`.** Git says that you checked out a version, not a branch.
-- **`npm warn EBADENGINE`.** The warning asks for Node.js 26, which only work on Quaso itself needs. To deploy, 22.19
-  is enough.
 - **`DEPRECATED: Legacy container scheduling`.** Cloudflare has a newer way to start containers, but it cannot use
   an image from Docker Hub yet. Quaso uses the earlier way, and Cloudflare has announced no end date. Do not add
   a `scheduling_policy` setting yourself: the deploy then fails.

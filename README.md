@@ -12,7 +12,7 @@ proofread. It is free, open source, and reads i18next JSON, ICU MessageFormat an
 
 ## Translate your game
 
-In your game's repository, with Node.js 22.13 or later and an API key for
+In your game's repository, with Node.js 26 and an API key for
 [Gemini](https://aistudio.google.com/apikey) or [Claude](https://platform.claude.com/settings/keys):
 
 ```sh

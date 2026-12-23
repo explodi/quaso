@@ -14,7 +14,7 @@ You need these things, and neither Docker nor a domain:
 - A Cloudflare account on the **Workers Paid** plan, for US$5 a month.
 - R2, Cloudflare's file storage, turned on. In the Cloudflare dashboard, go to
   **Storage & databases → R2 → Overview** and follow the steps there.
-- Git, and Node.js 22.19 or later.
+- Git, and Node.js 26, the current LTS version.
 
 ## Deploy
 

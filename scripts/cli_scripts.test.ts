@@ -31,13 +31,13 @@ test("checkBundle doesn't take a method named require for an import", () => {
   expect(checkBundle('permissions.require("upload");')).toStrictEqual([]);
 });
 
-test("packageJson: one bin, no dependencies, the oldest Node.js with node:sqlite", () => {
+test("packageJson: one bin, no dependencies, the current Node.js LTS", () => {
   const pkg = packageJson("@acme/quaso-cli", "1.2.3");
   expect(pkg.name).toBe("@acme/quaso-cli");
   expect(pkg.version).toBe("1.2.3");
   expect(pkg.bin).toStrictEqual({ quaso: "quaso.mjs" });
   expect(pkg.type).toBe("module");
-  expect(pkg.engines).toStrictEqual({ node: ">=22.13" });
+  expect(pkg.engines).toStrictEqual({ node: ">=26" });
   expect(pkg.license).toBe("MIT");
   expect(pkg).not.toHaveProperty("dependencies");
   assert(HEADER.startsWith("#!/usr/bin/env node\n// SPDX-License-Identifier: MIT\n"));
@@ -107,5 +107,5 @@ test("cli_e2e.ts takes --bundle", () => {
   expect(() => parseOptions(["--bundle"])).toThrow();
   expect(() => parseOptions(["--runtime", "node"])).toThrow();
   expect(parseOptions([]).node).toBe(process.execPath);
-  expect(parseOptions(["--node", "/opt/node22/bin/node"]).node).toBe("/opt/node22/bin/node");
+  expect(parseOptions(["--node", "/opt/node/bin/node"]).node).toBe("/opt/node/bin/node");
 });

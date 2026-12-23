@@ -25,7 +25,7 @@ jobs:
           ref: main
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: "22"
+          node-version: "26"
       - run: npm ci
       # Quaso holds the newest translations, and the pull request shows every line they replace.
       # Import edits made in this repository first: npx quaso import --as blue
