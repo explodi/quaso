@@ -93,58 +93,24 @@ Quaso Quest in `examples/demo-game` uses one fixed version of the CLI and the im
 
 ## Publish the first version
 
-The maintainer of `explodi/quaso` does these steps by hand, one time.
+Version `1.0.118` of `explodi/quaso` is published. Its maintainer still does these steps by hand, one time:
 
-Before the merge into `main`:
-
-1. Check that the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` are still valid. Check too that npm
-   still trusts `release.yml` for `@quaso-i18n/cli`.
-2. Turn publishing on:
-
-   ```sh
-   gh variable set PUBLISH --body true --repo explodi/quaso
-   ```
-
-   If you set it after the merge, run the **Release** workflow again. Leave no time between the two: until
-   the first version is out, `npm install @quaso-i18n/cli` installs an old test build.
-
-Then merge, and wait until the **Release** run is green. Test the [Cloudflare guide](../deploy-cloudflare.md) on
-a real account before you announce the version.
-
-After that, in this order. Replace `1.0.N` with its number:
-
-1. Check the npm package, the image and the new tag `v1.0.N`:
-
-   ```sh
-   npm view @quaso-i18n/cli dist-tags
-   docker run --rm explodi/quaso:latest version
-   git ls-remote --tags https://github.com/explodi/quaso v1.0.N
-   ```
-
-2. [Update the sample game](#update-the-sample-game) and merge the change. Do this before you delete image
-   tags, because the game still uses an old one.
-3. Remove the old npm tags:
+1. Test the [Cloudflare guide](../deploy-cloudflare.md) on a real account.
+2. Remove the old npm tags:
 
    ```sh
    npm dist-tag rm @quaso-i18n/cli main
    npm dist-tag rm @quaso-i18n/cli next
    ```
 
-4. Mark the old npm versions as deprecated. Do not do this before the first version is out: npm hides a
-   package from its search when all its versions are deprecated.
+3. Mark the old npm versions as deprecated:
 
    ```sh
    npm deprecate "@quaso-i18n/cli@<1.0.1" "Pre-release build. Install the latest version."
    ```
 
-5. Delete the old Docker Hub tags that start with `sha-` or `1.0.0-rc.`.
-6. Delete the old GitHub release and its tag:
-
-   ```sh
-   gh release delete v1.0.0-rc.2 --cleanup-tag --repo explodi/quaso
-   ```
-
-7. On the day of the launch, announce the version:
+4. Delete the old Docker Hub tags that start with `sha-` or `1.0.0-rc.`.
+5. On the day of the launch, announce the version. Replace `1.0.N` with its number:
 
    ```sh
    gh release create v1.0.N --verify-tag --title "Quaso 1.0" --notes "Your text"

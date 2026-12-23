@@ -4,8 +4,8 @@ name: quaso-quest
 
 services:
   quaso:
-    # Keep the playground server on the same ICU-capable revision as the demo CLI.
-    image: explodi/quaso:sha-295b2b5
+    # The same version as the CLI in package.json.
+    image: explodi/quaso:1.0.118
     build:
       context: ../..
       dockerfile: deploy/Dockerfile
