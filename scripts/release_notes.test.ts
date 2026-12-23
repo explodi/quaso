@@ -3,56 +3,35 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { releaseNotes } from "./release_notes.ts";
 
-const CHANGELOG = `# Changelog
-
-What people notice.
-
-## 1.10
-
-Ten.
-
-## 1.1
-
-A paragraph that
-goes on.
-
-- One item that
-  goes on.
-- Another item.
-
-\`\`\`jsonc
-"vars": {
-  "NEW": "1",
-}
-\`\`\`
-
-## 1.0
-
-The first public version.
-`;
-
-test("the notes are the number's own section, with each paragraph and item on one line", () => {
-  expect(releaseNotes(CHANGELOG, "1.1")).toBe(`A paragraph that goes on.
-
-- One item that goes on.
-- Another item.
-
-\`\`\`jsonc
-"vars": {
-  "NEW": "1",
-}
-\`\`\``);
-  expect(releaseNotes(CHANGELOG, "1.10")).toBe("Ten.");
-  expect(releaseNotes(CHANGELOG, "1.0")).toBe("The first public version.");
+test("the notes are the title and description of each pull request", () => {
+  expect(
+    releaseNotes([
+      {
+        title: "feat: faster start (#12)",
+        description: "The CLI starts faster.\n\n- No action.\n",
+      },
+      { title: "fix: a typo (#11)", description: "The error names the file." },
+    ]),
+  ).toBe(
+    "## feat: faster start (#12)\n\nThe CLI starts faster.\n\n- No action.\n\n" +
+      "## fix: a typo (#11)\n\nThe error names the file.",
+  );
 });
 
-test("a number without a section, or with an empty one, has no notes", () => {
-  expect(() => releaseNotes(CHANGELOG, "1.2")).toThrow('needs a section "## 1.2"');
-  expect(() => releaseNotes("## 1.2\n\n## 1.1\n\nText.\n", "1.2")).toThrow("needs a section");
+test("a pull request without a description isn't in the notes, and alone it has none", () => {
+  const quiet = { title: "chore: tidy up (#13)", description: "\n" };
+  const described = { title: "fix: a typo (#11)", description: "The error names the file." };
+  expect(releaseNotes([quiet, described])).toBe(
+    "## fix: a typo (#11)\n\nThe error names the file.",
+  );
+  expect(releaseNotes([quiet])).toBe("");
 });
 
-test("CHANGELOG.md describes the version in package.json, which a release announces", () => {
-  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-  const [major, minor] = JSON.parse(read("package.json")).version.split(".");
-  expect(releaseNotes(read("CHANGELOG.md"), `${major}.${minor}`)).not.toBe("");
+test("the pull request template is not a description", () => {
+  const path = new URL("../.github/pull_request_template.md", import.meta.url);
+  const template = readFileSync(path, "utf8");
+  expect(releaseNotes([{ title: "chore: tidy up (#13)", description: template }])).toBe("");
+  expect(releaseNotes([{ title: "fix: x (#14)", description: `${template}\nText.` }])).toBe(
+    "## fix: x (#14)\n\nText.",
+  );
 });

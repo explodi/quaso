@@ -186,8 +186,8 @@ export function Shell({ page, section, site, children }: ShellProps) {
                   <A href={repositoryFileUrl(repositoryUrl, "LICENSE")}>MIT licence</A>
                 </li>
                 <li>
-                  <A href={repositoryFileUrl(repositoryUrl, "CHANGELOG.md")}>
-                    {version ? `Quaso ${version}` : "Changelog"}
+                  <A href={`${repositoryUrl}/releases`}>
+                    {version ? `Quaso ${version}` : "Releases"}
                   </A>
                 </li>
               </>

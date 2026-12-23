@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
-# Every push to main becomes a version: MAJOR.MINOR from package.json, then the number of commits.
+# A push to main becomes a version: MAJOR.MINOR from package.json, then the number of commits. A pull
+# request merged without a description publishes nothing: its changes are in the next version.
 # When every check passes, the image goes to Docker Hub, the CLI to npm, and the commit gets the tag
-# v<version>. A new major or minor number also gets a GitHub release. Nothing else publishes. See docs/contributing/releasing.md.
+# v<version> and a GitHub release, with the commit's message as its notes. Nothing else publishes. See
+# docs/contributing/releasing.md.
 #
 # Publishing is off until the repository variable PUBLISH is "true", so a fork's pushes only run the
 # checks. npm trusts this file by its name: renaming it breaks publishing.
@@ -27,6 +29,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.version.outputs.release }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -37,7 +40,10 @@ jobs:
       - id: version
         run: |
           version="$(node scripts/stamp_version.ts)"
+          notes="$(node scripts/release_notes.ts)"
+          release="$([ -n "$notes" ] && echo true || echo false)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
 
   checks:
     name: Checks
@@ -82,7 +88,7 @@ jobs:
 
   publish:
     name: Publish ${{ needs.version.outputs.version }}
-    if: vars.PUBLISH == 'true'
+    if: vars.PUBLISH == 'true' && needs.version.outputs.release == 'true'
     needs: [version, checks, cloudflare, image, acceptance, package]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -156,17 +162,13 @@ jobs:
       - name: Tag the commit
         run: git push origin "$GITHUB_SHA:refs/tags/v$VERSION"
 
-      # A release emails everyone who watches the repository, so only the first version of a new major
-      # or minor number gets one.
-      - name: Announce a new major or minor number
+      - name: Publish the release notes
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          minor="${VERSION%.*}"
-          announced="$(gh release list --limit 1000 --json tagName --jq "any(.[].tagName; startswith(\"v$minor.\"))")"
-          if [ "$announced" = true ]; then exit 0; fi
-          node scripts/release_notes.ts "$minor" > "$RUNNER_TEMP/notes.md"
-          gh release create "v$VERSION" --verify-tag --title "Quaso $minor" --notes-file "$RUNNER_TEMP/notes.md"
+          if gh release view "v$VERSION" > /dev/null 2>&1; then exit 0; fi
+          node scripts/release_notes.ts > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" --verify-tag --title "Quaso $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
 
   website:
     name: Website

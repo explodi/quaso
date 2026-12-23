@@ -20,7 +20,7 @@ Wrangler builds the container from `deploy/Dockerfile`, and runs D1 and R2 on yo
 The file `packages/cloudflare/wrangler.jsonc` is only for this work. People who deploy Quaso copy
 `deploy/cloudflare/wrangler.example.jsonc`. If you change a binding or a compatibility setting, change both files: a
 test compares them. An update does not change the copies that people already have, so describe the new lines in
-`CHANGELOG.md`.
+the pull request's description, which becomes the release notes.
 
 ## Test a change
 

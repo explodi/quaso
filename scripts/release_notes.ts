@@ -1,29 +1,50 @@
 // SPDX-License-Identifier: MIT
 /**
- * Prints the notes for a GitHub release: CHANGELOG.md's section for the major and minor number.
- *
- *   node scripts/release_notes.ts 1.1
+ * Prints the release notes of the checked-out commit: the messages of the commits since the last
+ * version. A commit on main is a squashed pull request, so its message is the pull request's title
+ * and description. Without a description it needs no release: no notes, no release.
  */
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
-export function releaseNotes(changelog: string, minor: string): string {
-  const sections = changelog.split(/^## /m).slice(1);
-  const section = sections.find((text) => text.split("\n", 1)[0].trim() === minor);
-  const notes = section?.slice(section.indexOf("\n")).trim();
-  if (!notes) throw new Error(`CHANGELOG.md needs a section "## ${minor}" that says what is new.`);
-  return unwrapped(notes);
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+
+export interface Commit {
+  title: string;
+  description: string;
 }
 
-/** GitHub shows each line break of a release's text, so a paragraph or list item must be one line. */
-function unwrapped(markdown: string): string {
-  const codeBlocks = /(^ *```[\s\S]*?^ *```)/m;
-  return markdown
-    .split(codeBlocks)
-    .map((part, index) => (index % 2 === 1 ? part : part.replace(/(\S)\n *(?=[^\s-])/g, "$1 ")))
-    .join("");
+export function releaseNotes(commits: Commit[]): string {
+  return commits
+    .map(({ title, description }) => ({ title, text: withoutComments(description) }))
+    .filter(({ text }) => text !== "")
+    .map(({ title, text }) => `## ${title}\n\n${text}`)
+    .join("\n\n");
 }
 
-if (import.meta.main) {
-  const changelog = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
-  console.log(releaseNotes(changelog, process.argv[2]));
+/** Removes HTML comments, such as the pull request template that nobody replaced. */
+function withoutComments(markdown: string): string {
+  return markdown.replace(/<!--[\s\S]*?-->/g, "").trim();
 }
+
+function git(...args: string[]): string {
+  return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
+}
+
+/** The commits after the last version, newest first; without any version, only the newest commit. */
+function commitsToRelease(): Commit[] {
+  // HEAD itself has a tag when a run is repeated.
+  const [lastVersion] = git("tag", "--merged", "HEAD^", "--sort=-version:refname", "v*").split(
+    "\n",
+  );
+  const range = `${lastVersion || "HEAD^"}..HEAD`;
+  return git("log", "-z", "--format=%s%n%b", range)
+    .split("\0")
+    .filter((message) => message !== "")
+    .map((message) => {
+      const [title, ...description] = message.split("\n");
+      return { title, description: description.join("\n") };
+    });
+}
+
+if (import.meta.main) process.stdout.write(releaseNotes(commitsToRelease()));
