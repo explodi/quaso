@@ -3,11 +3,7 @@
 Every push to `main` that passes all checks becomes a Quaso version. This page says what the numbers mean,
 how to publish a version, and how to set up publishing for a fork.
 
-To raise the minor number, run this command and merge the change:
-
-```sh
-npm version minor --no-git-tag-version
-```
+To raise the major or minor number, see [the steps](#raise-the-major-or-minor-number).
 
 ## What the numbers mean
 
@@ -53,7 +49,8 @@ version 1, and `latest` is the newest of all.
 3. Open the **Release** workflow on GitHub and wait until it is green.
 
 The workflow `.github/workflows/release.yml` counts the commits and runs every check. Then it pushes the
-image to Docker Hub, publishes the CLI to npm, tags the commit, and publishes the website.
+image to Docker Hub, publishes the CLI to npm, tags the commit, and publishes the website. It announces
+a new major or minor number with a GitHub release.
 
 The tag `v1.0.120` means that the image and the CLI of that version exist. The
 [Cloudflare guide](../deploy-cloudflare.md) uses the source and the image of the newest tag, so it needs no
@@ -67,21 +64,19 @@ package of its own.
 
 ### Raise the major or minor number
 
-Run one of these commands and merge the change to the root `package.json` and `package-lock.json`:
+1. Add a section for the new number at the top of `CHANGELOG.md`, such as `## 1.1`.
+2. Run one of these commands:
 
-```sh
-npm version minor --no-git-tag-version
-npm version major --no-git-tag-version
-```
+   ```sh
+   npm version minor --no-git-tag-version
+   npm version major --no-git-tag-version
+   ```
 
-### Announce a version
+3. Merge the change to `CHANGELOG.md`, `package.json` and `package-lock.json`.
 
-The workflow makes no GitHub release, because a release sends an email to everyone who watches the
-repository. To announce a version that is already published:
-
-```sh
-gh release create v1.1.140 --verify-tag --title "Quaso 1.1" --generate-notes
-```
+The workflow then also makes a GitHub release, such as **Quaso 1.1**, with the text of that section. The
+checks fail if the section is missing. A release sends an email to everyone who watches the repository, so
+later `1.1` versions do not get one.
 
 ### Update the sample game
 
@@ -110,11 +105,6 @@ Version `1.0.118` of `explodi/quaso` is published. Its maintainer still does the
    ```
 
 4. Delete the old Docker Hub tags that start with `sha-` or `1.0.0-rc.`.
-5. On the day of the launch, announce the version. Replace `1.0.N` with its number:
-
-   ```sh
-   gh release create v1.0.N --verify-tag --title "Quaso 1.0" --notes "Your text"
-   ```
 
 ## Set up publishing for a fork
 
