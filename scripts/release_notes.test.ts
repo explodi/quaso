@@ -35,3 +35,42 @@ test("the pull request template is not a description", () => {
     "## fix: x (#14)\n\nText.",
   );
 });
+
+test("lines that GitHub wrapped are joined again, and lists, tables and code stay as they are", () => {
+  const description = `Each version has [release
+notes](https://example.com) that say
+what changed.
+
+- The first item is
+  long.
+- The second item.
+
+| a | b |
+| - | - |
+| 1 | 2 |
+
+\`\`\`sh
+one
+two
+\`\`\`
+
+The last
+line.`;
+  expect(releaseNotes([{ title: "feat: notes (#15)", description }])).toBe(`## feat: notes (#15)
+
+Each version has [release notes](https://example.com) that say what changed.
+
+- The first item is long.
+- The second item.
+
+| a | b |
+| - | - |
+| 1 | 2 |
+
+\`\`\`sh
+one
+two
+\`\`\`
+
+The last line.`);
+});
