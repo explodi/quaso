@@ -7,36 +7,48 @@ import { VERSION } from "./version.ts";
 
 const WIDTH = 100;
 
+/** The commands that also work without an instance, in the order people meet them. */
+const WITHOUT_INSTANCE = ["init", "translate", "status"];
+
 /** `quaso --help`. */
 export function generalHelp(commands: readonly Command[]): string {
   const names = commands.map((command) => command.name);
   const width = Math.max(...names.map((name) => name.length)) + 2;
+  const line = (name: string, summary: string) => `  ${name.padEnd(width)}${summary}`;
+  const summaries = (group: readonly Command[]) =>
+    group.map((command) => line(command.name, command.summary));
+  const alone = commands.filter((command) => WITHOUT_INSTANCE.includes(command.name));
+  const connected = commands.filter((command) => !WITHOUT_INSTANCE.includes(command.name));
   return [
-    `quaso ${VERSION}: the command line of Quaso, localization for i18next JSON files`,
+    `quaso ${VERSION}: translate your game's i18next, ICU MessageFormat and Markdown files`,
     "",
     "Usage: quaso <command> [options]",
     "",
+    "Start here, without a server:",
+    "  quaso init --languages de,fr,ja",
+    "  export GEMINI_API_KEY=…    (or ANTHROPIC_API_KEY)",
+    "  quaso translate",
+    "",
     "Commands:",
-    ...commands.map((command) => `  ${command.name.padEnd(width)}${command.summary}`),
-    `  ${"version".padEnd(width)}Print the version`,
-    `  ${"help".padEnd(width)}Show the help of a command: quaso help <command>`,
+    ...summaries(alone),
+    "",
+    "Commands for a Quaso instance, where people proofread:",
+    ...summaries(connected),
+    "",
+    "Other commands:",
+    line("version", "Print the version"),
+    line("help", "Show the help of a command: quaso help <command>"),
     "",
     "Options for every command:",
     ...optionLines(GLOBAL_OPTIONS),
     "",
-    "Connecting:",
+    "Connecting to an instance:",
     ...wrap(
-      "QUASO_HOSTNAME is the instance, such as translate.yourgame.com (https is assumed) or " +
+      "QUASO_HOSTNAME is the instance, such as translate.example.com (https is assumed) or " +
         "http://localhost:8000 (plain http is for localhost only). " +
         "QUASO_API_KEY is an API key of the instance, only ever from the environment; " +
-        'the key is only sent to QUASO_HOSTNAME, never to "hostname" in quaso.config.json.',
-      "  ",
-    ),
-    "",
-    "Without an instance:",
-    ...wrap(
-      "quaso translate needs no instance: with GEMINI_API_KEY or ANTHROPIC_API_KEY set, and " +
-        "no QUASO_HOSTNAME, it asks the LLM itself and writes the translation files.",
+        'the key is only sent to QUASO_HOSTNAME, never to "hostname" in quaso.config.json. ' +
+        "quaso translate then runs on the instance; --local runs it here.",
       "  ",
     ),
     "",
@@ -86,7 +98,7 @@ function optionLines(options: readonly OptionSpec[]): string[] {
 
 function exitCodeLines(codes: readonly ExitCode[]): string[] {
   return EXIT_CODES.filter((entry) => codes.includes(entry.code)).map(
-    (entry) => `  ${entry.code}  ${entry.meaning}`,
+    (entry) => `  ${String(entry.code).padEnd(3)}  ${entry.meaning}`,
   );
 }
 

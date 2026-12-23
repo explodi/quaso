@@ -103,8 +103,7 @@ export const SIGNED_OUT_SESSION: SessionInfo = {
 
 /**
  * Answers a request instead of the server, or passes it on (`next`) and changes the answer;
- * `undefined` leaves it to the server. For endpoints the server doesn't have yet (the writes
- * of Sprint 6), and for failures that are hard to cause for real.
+ * `undefined` leaves it to the server. For failures that are hard to cause for real.
  */
 export type Intercept = (
   request: Request,
@@ -158,8 +157,8 @@ export interface ServerOptions {
   /** Optional server features; the test's website folder and public URL are always used. */
   env?: Env;
   /**
-   * Answers `GET /api/v1/auth/session` with this session instead of the server (which has no
-   * accounts before Sprint 6), to test what signed-in people see. Everything else is real.
+   * Answers `GET /api/v1/auth/session` with this session instead of the server, to test what
+   * signed-in people see. Everything else is real.
    */
   session?: SessionInfo;
   /** Upload the demo's English and import its translations (the development seed). */
@@ -275,7 +274,7 @@ export interface Tab {
 const pageProblems = new WeakMap<Page, string[]>();
 
 /**
- * Requests that are expected to fail for now, until the server has accounts (Sprint 6):
+ * Requests that are expected to fail for now, until the server has accounts:
  * `/api/v1/auth/session` answers 404, which the website takes as signed out, and so does
  * the invite check on the sign-up page, which the website then leaves out.
  */
@@ -295,6 +294,8 @@ export async function openTab(
   setup?: (page: Page) => Promise<void>,
 ): Promise<Tab> {
   const page = await browser.newPage();
+  // A busy CI machine can take longer than Puppeteer's 30 seconds.
+  page.setDefaultNavigationTimeout(60_000);
   await setup?.(page);
   const problems: string[] = [];
   pageProblems.set(page, problems);

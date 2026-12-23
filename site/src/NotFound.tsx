@@ -5,18 +5,26 @@ import { DOCS_HOME, HOME, relativeHref } from "./paths.ts";
 
 export function NotFound({ page }: { page: string }) {
   return (
-    <section className="section" aria-labelledby="not-found-title">
+    <section className="section not-found" aria-labelledby="not-found-title">
       <div className="container">
-        <H1 id="not-found-title">Page not found</H1>
-        <p>There is no page at this address. It may have moved.</p>
-        <ul>
-          <li>
-            <A href={relativeHref(page, HOME)}>Quaso's home page</A>
-          </li>
-          <li>
-            <A href={relativeHref(page, DOCS_HOME)}>The documentation</A>
-          </li>
-        </ul>
+        <img
+          src={relativeHref(page, "art/quaso-wave.svg")}
+          width="240"
+          height="192"
+          alt="Quaso the croissant cat, waving"
+        />
+        <div>
+          <H1 id="not-found-title">This page wandered off.</H1>
+          <p>It may have moved. Search the documentation, or start from one of these pages:</p>
+          <ul>
+            <li>
+              <A href={relativeHref(page, DOCS_HOME)}>The documentation</A>
+            </li>
+            <li>
+              <A href={relativeHref(page, HOME)}>Quaso’s home page</A>
+            </li>
+          </ul>
+        </div>
       </div>
     </section>
   );

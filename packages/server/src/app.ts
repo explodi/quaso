@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { Fetch } from "@quaso/core";
 /**
- * The server's request handler (design §3, §5.11): routes each request, authenticates and
+ * The server's request handler: routes each request, authenticates and
  * validates it, calls the service, adds the request ID, security, cache and CORS
  * headers, and compresses text for clients that accept gzip. Tests call it with `Request` objects, without a network.
  */
@@ -59,8 +59,8 @@ export interface AppOptions {
    */
   backups?: { snapshotTo(path: string): Promise<void>; tempDir: string; store?: Store };
   /**
-   * Signs the session and OAuth cookies: `SECRET_KEY`, or with local storage the key the
-   * server generated. Default: the config's, else a random one for this process only.
+   * Signs the session and OAuth cookies: the key kept in the instance's database. Default:
+   * a random one for this process only.
    */
   secretKey?: string;
   /** For the email service, Turnstile and the OAuth providers. Tests pass a fake one. */
@@ -77,7 +77,7 @@ const NOT_WEBSITE = /^\/(api|auth|files|healthz|schema)(\/|$)/;
 /** Paths that answer other origins, when `CORS_ORIGINS` lists them. */
 const CORS_PATHS = /^\/(api|auth|files)\//;
 
-/** Paths that read the session cookie (design §5.8). */
+/** Paths that read the session cookie. */
 const SESSION_PATHS = /^\/(api|auth|files)\//;
 
 /** Builds the handler for `serveHttp`. */
@@ -90,7 +90,7 @@ export function createApp(options: AppOptions): App {
     config,
     service,
     log,
-    secretKey: options.secretKey ?? config.secretKey ?? randomSecret(),
+    secretKey: options.secretKey ?? randomSecret(),
     fetch: options.fetch,
     now: options.now,
   });
@@ -150,15 +150,25 @@ export function createApp(options: AppOptions): App {
   return async (request, info) => {
     const started = performance.now();
     const url = new URL(request.url);
-    const id = requestId(request, config.trustProxy);
+    const id = requestId(request, config.clientIpHeader !== null);
     const cors = allowedOrigin(request, url.pathname, config.corsOrigins);
-    const ip = clientIp(request, info, config.trustProxy);
+    const ip = clientIp(request, info, config.clientIpHeader);
     let response: Response;
     /** A renewed session token, or a cleared cookie, to send back. */
     let sessionCookie: string | null = null;
     try {
+      // Health checks may use any name; the answer holds nothing private.
+      if (url.pathname !== "/healthz" && !accounts.hostAllowed(request)) {
+        throw forbidden(
+          "This server doesn't know the address you used. " +
+            "Set PUBLIC_URL to the address people open, such as https://translate.example.com.",
+        );
+      }
       if (!accounts.originAllowed(request)) {
-        throw forbidden("Refused: this request with the session cookie comes from another site.");
+        throw forbidden(
+          `Refused: this request comes from another site than ${config.publicUrl}. ` +
+            "If people open Quaso at another address, set PUBLIC_URL to it.",
+        );
       }
       const cookie = SESSION_PATHS.test(url.pathname)
         ? await accounts.sessions.read(
@@ -274,7 +284,7 @@ async function bodyOf(route: ApiRoute, request: Request): Promise<unknown> {
   return await readJson(request, route.bodyLimit ?? MB);
 }
 
-/** A key for this process only, when there is no `SECRET_KEY` (tests): sessions end with it. */
+/** A key for this process only, when none is given (tests): sessions end with it. */
 function randomSecret(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) =>
     byte.toString(16).padStart(2, "0"),
@@ -283,7 +293,7 @@ function randomSecret(): string {
 
 /**
  * Refuses callers who surely can't use the route before its body is read, so that no one
- * without the right key makes the server read a large body (design §8): anonymous callers
+ * without the right key makes the server read a large body: anonymous callers
  * on routes that need credentials, and keys without the `upload` scope on upload and LLM
  * routes.
  * The service still decides everything else.

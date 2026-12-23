@@ -1,15 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { assert, expect, test } from "vitest";
-import {
-  brokenOutputLinks,
-  type LinkContext,
-  navigationGroups,
-  type PathKind,
-  renderTabs,
-  rewriteHref,
-} from "./build.ts";
-import { docPagePath, relativeHref } from "./src/paths.ts";
-import { renderDoc, renderLanding, renderNotFound } from "./src/prerender.tsx";
+import { llmsText, navigationGroups, redirectPages, searchIndex } from "./build.ts";
+import { docPagePath, relativeHref, siteUrlOf } from "./src/paths.ts";
+import { type DocOptions, renderDoc, renderLanding, renderNotFound } from "./src/prerender.tsx";
 
 test("docPagePath maps Markdown files in docs/ to pages", () => {
   expect(docPagePath("README.md")).toBe("docs/index.html");
@@ -34,175 +27,204 @@ test("relativeHref links pages relatively, and index pages as folders", () => {
   );
 });
 
-const FILES: Record<string, PathKind> = {
-  docs: "folder",
-  "docs/README.md": "file",
-  "docs/cli.md": "file",
-  "docs/contributing": "folder",
-  "docs/images/upload.png": "file",
-  "CONTRIBUTING.md": "file",
-  examples: "folder",
+test("siteUrlOf gives a page's public address, when the site has one", () => {
+  const site = "https://org.github.io/quaso";
+  expect(siteUrlOf(site, "index.html")).toBe("https://org.github.io/quaso/");
+  expect(siteUrlOf(site, "docs/index.html")).toBe("https://org.github.io/quaso/docs/");
+  expect(siteUrlOf(site, "docs/cli.html")).toBe("https://org.github.io/quaso/docs/cli.html");
+  expect(siteUrlOf(undefined, "docs/cli.html")).toBe(undefined);
+});
+
+const SITE = {
+  version: "1.0.120",
+  siteUrl: "https://org.github.io/quaso",
+  repositoryUrl: "https://github.com/org/quaso",
 };
 
-function context(warnings: string[], repositoryUrl?: string): LinkContext {
-  return {
-    repositoryUrl,
-    kind: (path) => FILES[path],
-    warn: (message) => warnings.push(message),
-  };
-}
+const DOC: DocOptions = {
+  page: "docs/contributing/testing.html",
+  title: "Testing",
+  description: "How we test.",
+  html: '<h1 id="testing">Testing</h1>',
+  headings: [
+    { id: "unit", text: "Unit tests", level: 2 },
+    { id: "browser", text: "Browser tests", level: 2 },
+  ],
+  navigation: [
+    { title: "Get started", links: [{ page: "docs/index.html", title: "Quick start" }] },
+    {
+      title: "Contribute",
+      collapsed: true,
+      links: [
+        { page: "docs/contributing/testing.html", title: "Testing" },
+        { page: "docs/releasing.html", title: "Releases" },
+      ],
+    },
+  ],
+  markdown: "docs/contributing/testing.md",
+  editUrl: "https://github.com/org/quaso/edit/main/docs/contributing/testing.md",
+  site: SITE,
+};
 
-test("rewriteHref points Markdown links in docs/ to pages", () => {
-  const warnings: string[] = [];
-  const from = {
-    source: "contributing/architecture.md",
-    page: "docs/contributing/architecture.html",
-  };
-  const ctx = context(warnings, "https://github.com/org/quaso");
-  expect(rewriteHref("../cli.md#upload", from, ctx)).toStrictEqual({
-    href: "../cli.html#upload",
-    page: "docs/cli.html",
-  });
-  expect(rewriteHref("../README.md", from, ctx)).toStrictEqual({
-    href: "../",
-    page: "docs/index.html",
-  });
-  expect(rewriteHref("/docs/cli.md", from, ctx)).toStrictEqual({
-    href: "../cli.html",
-    page: "docs/cli.html",
-  });
-  expect(rewriteHref("../images/upload.png", from, ctx)).toStrictEqual({
-    href: "../images/upload.png",
-  });
-  expect(warnings).toStrictEqual([]);
+test("a guide has its text, its place among the guides, and links to its source", () => {
+  const html = renderDoc(DOC);
+  expect(html).toContain("<title>Testing · Quaso</title>");
+  expect(html).toContain('<h1 id="testing">Testing</h1>');
+  expect(html).toContain('href="#browser"');
+  expect(html).toContain('rel="prev" href="../"');
+  expect(html).toContain('rel="next" href="../releasing.html"');
+  expect(html).toContain('href="testing.md"');
+  expect(html).toContain(`href="${DOC.editUrl}"`);
+  expect(html).toContain("Quaso 1.0.120");
 });
 
-test("rewriteHref points links outside docs/ to GitHub", () => {
-  const warnings: string[] = [];
-  const from = { source: "README.md", page: "docs/index.html" };
-  const ctx = context(warnings, "https://github.com/org/quaso");
-  expect(rewriteHref("../CONTRIBUTING.md#tests", from, ctx)).toStrictEqual({
-    href: "https://github.com/org/quaso/blob/main/CONTRIBUTING.md#tests",
-  });
-  expect(rewriteHref("../examples/", from, ctx)).toStrictEqual({
-    href: "https://github.com/org/quaso/tree/main/examples",
-  });
-  expect(warnings).toStrictEqual([]);
+test("a guide loads one script, and shared styles from a nested folder", () => {
+  const html = renderDoc(DOC);
+  expect(html.match(/<script/g)).toStrictEqual(["<script"]);
+  expect(html).toContain('<script type="module" src="../../assets/site.js"></script>');
+  expect(html).toContain('href="../../assets/site.css"');
+  expect(html).toContain('href="../../assets/gfm.css"');
+  expect(html).toContain('class="skip-link" href="#site-content"');
+  expect(html).toContain('id="site-content" tabindex="-1"');
 });
 
-test("rewriteHref keeps absolute links and fragments, and warns about missing files", () => {
-  const warnings: string[] = [];
-  const from = { source: "README.md", page: "docs/index.html" };
-  const ctx = context(warnings);
-  for (const href of ["https://example.com/a.md", "mailto:a@example.com", "#usage", "//cdn/x.md"]) {
-    expect(rewriteHref(href, from, ctx)).toStrictEqual({ href });
-  }
-  expect(rewriteHref("missing.md", from, ctx)).toStrictEqual({
-    href: "missing.html",
-    page: "docs/missing.html",
-  });
-  expect(rewriteHref("../CONTRIBUTING.md", from, ctx)).toStrictEqual({
-    href: "../CONTRIBUTING.md",
-  });
-  expect(warnings.length).toBe(2);
-});
-
-test("rendered site checks page links, fragments and screenshots", () => {
-  const pages = new Map([
-    ["index.html", '<a href="docs/">Docs</a><img src="screenshots/editor.png" alt="Editor">'],
-    ["docs/index.html", '<h1 id="docs">Docs</h1><a href="#docs">Top</a><a href="../">Home</a>'],
-  ]);
-  const files = new Set([...pages.keys(), "screenshots/editor.png"]);
-  expect(brokenOutputLinks(pages, files)).toStrictEqual([]);
-  pages.set(
-    "docs/bad.html",
-    '<a href="absent.html">Missing</a><a href="./#unknown">Bad anchor</a><img src="absent.png"><link rel="stylesheet" href="absent.css">',
+test("link previews need the site's address", () => {
+  const listed = renderDoc(DOC);
+  expect(listed).toContain(
+    '<link rel="canonical" href="https://org.github.io/quaso/docs/contributing/testing.html"/>',
   );
-  files.add("docs/bad.html");
-  expect(brokenOutputLinks(pages, files).length).toBe(4);
-});
-
-test("static documents use shared primitives without shipping JavaScript at nested paths", () => {
-  const landing = renderLanding({ hasDoc: () => true });
-  const doc = renderDoc({
-    page: "docs/contributing/design-system.html",
-    title: "Design system",
-    html: '<h1 id="design-system">Design system</h1>',
-    navigation: [
-      { title: "Get started", links: [{ page: "docs/index.html", title: "Quick start" }] },
-    ],
-  });
-  const missing = renderNotFound({ baseHref: "/quaso/" });
-  for (const html of [landing, doc, missing]) {
-    assert(!html.includes("<script"), "The published site works without JavaScript");
-    expect(html).toContain('class="skip-link" href="#site-content"');
-    expect(html).toContain('id="site-content" tabindex="-1"');
-    expect(html).toContain('class="wordmark ');
-  }
-  expect(doc).toContain('href="../../assets/site.css"');
-  expect(doc).toContain('href="../../assets/gfm.css"');
-  expect(doc).toContain('href="../"');
-  expect(missing).toContain('<base href="/quaso/"');
-  for (const colour of ["red", "green", "blue"]) {
-    expect(landing).toContain(`colour-label colour-${colour}`);
-    expect(landing).toContain(`state-icon state-${colour}`);
-  }
-  expect(landing).toContain("Translated by the LLM");
-});
-
-test("renderTabs makes a tab of each heading in a tabs region", () => {
-  const html =
-    "<p>Pick one:</p>\n<!-- tabs -->\n" +
-    '<h3 id="docker-compose">Docker Compose</h3>\n<p>On a VM.</p>\n' +
-    '<h3 id="cloudflare">Cloudflare</h3>\n<p>On Workers.</p>\n<h4 id="details">Details</h4>\n' +
-    "<!-- /tabs -->\n<p>Then sign in.</p>";
-  expect(renderTabs(html)).toStrictEqual(
-    "<p>Pick one:</p>\n" +
-      '<div class="doc-tabs">' +
-      '<input type="radio" class="doc-tab-input" name="tabs-1" id="tabs-1-1" checked>' +
-      '<label class="tab doc-tab" for="tabs-1-1">Docker Compose</label>' +
-      '<div class="doc-tab-panel" id="docker-compose">\n<p>On a VM.</p>\n</div>' +
-      '<input type="radio" class="doc-tab-input" name="tabs-1" id="tabs-1-2">' +
-      '<label class="tab doc-tab" for="tabs-1-2">Cloudflare</label>' +
-      '<div class="doc-tab-panel" id="cloudflare">\n<p>On Workers.</p>\n<h4 id="details">Details</h4>\n</div>' +
-      "</div>\n<p>Then sign in.</p>",
+  expect(listed).toContain(
+    '<meta property="og:image" content="https://org.github.io/quaso/social-card.png"/>',
   );
+  const local = renderDoc({ ...DOC, site: { version: "1.0.0" } });
+  expect(local).not.toContain("canonical");
+  expect(local).not.toContain("og:image");
 });
 
-test("renderTabs numbers the regions of a page, and refuses text before the first tab", () => {
-  const region = "<!-- tabs -->\n<h3>One</h3>\n<p>1</p>\n<!-- /tabs -->\n";
-  const twice = renderTabs(region + region);
-  expect(twice).toContain('name="tabs-1"');
-  expect(twice).toContain('name="tabs-2"');
-  expect(() => renderTabs("<!-- tabs -->\n<p>Stray</p>\n<h3>One</h3>\n<!-- /tabs -->")).toThrow();
+test("the landing page starts with the command line, and says that a server is public", () => {
+  const html = renderLanding(SITE);
+  expect(html).toContain("npm install --save-dev @quaso-i18n/cli");
+  expect(html).toContain("npx quaso init --languages de,fr,ja");
+  expect(html).toContain("npx wrangler deploy");
+  expect(html).toContain("A server is public.");
+  expect(html).toContain('href="docs/quickstart.html"');
+});
+
+test("the page for missing addresses works at any address of the site", () => {
+  const html = renderNotFound("/quaso/", SITE);
+  expect(html).toContain('href="/quaso/docs/"');
+  expect(html).toContain('src="/quaso/assets/site.js"');
+  expect(html).toContain('href="#site-content"');
+  expect(html).toContain('<meta name="robots" content="noindex"/>');
+  expect(html).not.toContain("canonical");
 });
 
 test("navigationGroups titles the sidebar's pages", () => {
-  const titles = new Map([
-    ["README.md", "Quick start"],
-    ["contributing/testing.md", "Testing"],
-  ]);
+  const docs = [
+    { source: "README.md", title: "Quick start" },
+    { source: "contributing/testing.md", title: "Testing" },
+  ];
   const groups = [
     { title: "Get started", sources: ["README.md"] },
-    { title: "Contribute", sources: ["contributing/testing.md"] },
+    { title: "Contribute", collapsed: true, sources: ["contributing/testing.md"] },
   ];
-  expect(navigationGroups(groups, titles)).toStrictEqual([
-    { title: "Get started", links: [{ page: "docs/index.html", title: "Quick start" }] },
-    { title: "Contribute", links: [{ page: "docs/contributing/testing.html", title: "Testing" }] },
+  expect(navigationGroups(groups, docs)).toStrictEqual([
+    {
+      title: "Get started",
+      collapsed: undefined,
+      links: [{ page: "docs/index.html", title: "Quick start" }],
+    },
+    {
+      title: "Contribute",
+      collapsed: true,
+      links: [{ page: "docs/contributing/testing.html", title: "Testing" }],
+    },
   ]);
 });
 
 test("navigationGroups refuses pages missing from the sidebar, and entries without a page", async () => {
-  const titles = new Map([
-    ["README.md", "Quick start"],
-    ["cli.md", "The CLI"],
-  ]);
+  const docs = [
+    { source: "README.md", title: "Quick start" },
+    { source: "cli.md", title: "The CLI" },
+  ];
   const groups = [{ title: "Get started", sources: ["README.md", "README.md", "gone.md"] }];
-  const error = await Promise.try(() => navigationGroups(groups, titles)).catch(
+  const error = await Promise.try(() => navigationGroups(groups, docs)).catch(
     (error: unknown) => error,
   );
   assert(error instanceof Error);
   expect(error.message).toContain("navigation.ts lists docs/gone.md, which is missing");
   expect(error.message).toContain("navigation.ts lists docs/README.md more than once");
   expect(error.message).toContain("docs/cli.md is missing from navigation.ts");
+});
+
+const GUIDES = [
+  { source: "quickstart.md", title: "Quick <start>" },
+  { source: "backups.md", title: "Backups" },
+];
+
+test("redirectPages leads old addresses to the new ones", () => {
+  const moved = { "old/start.md": "quickstart.md", "operations.md": "backups.md#restore" };
+  const pages = redirectPages(moved, GUIDES, "https://org.github.io/quaso");
+  expect([...pages.keys()]).toStrictEqual(["docs/old/start.html", "docs/operations.html"]);
+  const start = pages.get("docs/old/start.html");
+  expect(start).toContain('location.replace("../quickstart.html" + location.hash)');
+  expect(start).toContain('content="0; url=../quickstart.html"');
+  expect(start).toContain('<a href="../quickstart.html">Quick &lt;start></a>');
+  expect(start).toContain(
+    '<link rel="canonical" href="https://org.github.io/quaso/docs/quickstart.html">',
+  );
+  expect(pages.get("docs/operations.html")).toContain('location.replace("backups.html#restore")');
+});
+
+test("redirectPages refuses a missing target, and an old guide that still exists", () => {
+  expect(() => redirectPages({ "old.md": "gone.md" }, GUIDES)).toThrow(
+    "docs/old.md moved to docs/gone.md, which is missing",
+  );
+  expect(() => redirectPages({ "backups.md": "quickstart.md" }, GUIDES)).toThrow(
+    "docs/backups.md is in MOVED, but still exists",
+  );
+});
+
+test("searchIndex has the sections, without lists of links, and marks contributors' guides", () => {
+  const docs = [
+    {
+      source: "cli.md",
+      page: "docs/cli.html",
+      title: "CLI",
+      sections: [
+        { id: "", heading: "", text: "Intro." },
+        { id: "upload", heading: "Upload", text: "Sends files." },
+        { id: "see-also", heading: "See also", text: "Translate in CI" },
+      ],
+    },
+    {
+      source: "testing.md",
+      page: "docs/testing.html",
+      title: "Testing",
+      sections: [{ id: "", heading: "", text: "Tests." }],
+    },
+  ];
+  const groups = [
+    { title: "Reference", sources: ["cli.md"] },
+    { title: "Contribute", collapsed: true, sources: ["testing.md"] },
+  ];
+  expect(searchIndex(docs, groups)).toStrictEqual([
+    { href: "docs/cli.html", page: "CLI", heading: "", text: "Intro." },
+    { href: "docs/cli.html#upload", page: "CLI", heading: "Upload", text: "Sends files." },
+    { href: "docs/testing.html", page: "Testing", heading: "", text: "Tests.", secondary: true },
+  ]);
+});
+
+test("llmsText lists each guide's Markdown, in the sidebar's order", () => {
+  const docs = [
+    { source: "cli.md", markdownPath: "docs/cli.md", title: "CLI", description: "Commands." },
+    { source: "README.md", markdownPath: "docs/README.md", title: "Start" },
+  ];
+  const groups = [{ title: "Guides", sources: ["README.md", "cli.md"] }];
+  expect(llmsText(docs, "https://org.github.io/quaso", groups)).toContain(
+    "## Guides\n\n" +
+      "- [Start](https://org.github.io/quaso/docs/README.md)\n" +
+      "- [CLI](https://org.github.io/quaso/docs/cli.md): Commands.\n",
+  );
+  expect(llmsText(docs, undefined, groups)).toContain("- [Start](docs/README.md)\n");
 });

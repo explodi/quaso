@@ -1,210 +1,153 @@
 # SPDX-License-Identifier: MIT
-# A release (design §5.10, §5.12, S4.1): on a tag such as v1.4.2, publishes the CLI to npm
-# and the Docker image to Docker Hub (the repository variable DOCKERHUB_IMAGE, or
-# <GitHub owner>/quaso). The tag must match the version in the root package.json, the only
-# version: the CLI, the image and the website all report it.
+# Every push to main becomes a version: MAJOR.MINOR from package.json, then the number of commits.
+# When every check passes, the image goes to Docker Hub, the CLI and the Cloudflare package to npm, and
+# the commit gets the tag v<version>. Nothing else publishes. See docs/contributing/releasing.md.
 #
-# Every push to main also publishes the CLI it builds, as <version>-main.g<commit> (or
-# <version>.main.g<commit> when the version is a pre-release) under the npm tag `main`,
-# beside the image docker.yml publishes as sha-<commit>: a deployment can pin both to one
-# commit. It lives here because npm trusts this workflow file to publish.
-#
+# Publishing is off until the repository variable PUBLISH is "true", so a fork's pushes only run the
+# checks. npm trusts this file by its name: renaming it breaks publishing.
 name: Release
 
 on:
   push:
-    tags: ["v*"]
     branches: [main]
 
 permissions:
   contents: read
 
-env:
-  # npm ci leaves browsers alone; `npm run e2e:browser` installs Chrome where tests need it.
-  PUPPETEER_SKIP_DOWNLOAD: "true"
+# One release at a time, so an older commit can't finish last and take `latest`. A push that waits
+# is replaced by the next one: its number is skipped, and its changes are in the newer version.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  check:
-    name: Check the version
+  version:
+    name: Number the version
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0
-      # Every publishing job needs this one: a pushed tag must not publish an unmerged commit.
-      - name: The commit is on main
-        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
       - id: version
-        shell: bash
         run: |
-          found="$(jq -r .version package.json)"
-          if [ "$GITHUB_REF_TYPE" = branch ]; then
-            # The `g` keeps the identifier valid semver when the short hash starts with a digit.
-            separator="-"
-            if [[ "$found" == *-* ]]; then separator="."; fi
-            echo "version=${found}${separator}main.g${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          version="${GITHUB_REF_NAME#v}"
-          if [ "$found" != "$version" ]; then
-            echo "::error::package.json has version $found, but the tag is $GITHUB_REF_NAME"
-            exit 1
-          fi
+          version="$(node scripts/stamp_version.ts)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-  validate:
-    name: Validate the complete application
-    # On main, ci.yml has already run these checks for the commit.
-    if: github.ref_type == 'tag'
-    needs: check
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: npm run build
-      - run: npm run test:server
-      - run: npm run e2e:browser
-      - run: npm run e2e
-      - run: npm run site:build
-      - run: npm run cf:check
-      - run: npm run docker:smoke
-      - run: npm run docker:workflow
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
 
-  test:
-    # Published npm versions cannot be replaced: test the exact release bundle first.
-    name: Build and test the CLI
-    needs: check
+  cloudflare:
+    name: Cloudflare
+    uses: ./.github/workflows/cloudflare.yml
+
+  image:
+    name: Image
+    uses: ./.github/workflows/docker.yml
+
+  acceptance:
+    name: Acceptance
+    uses: ./.github/workflows/acceptance.yml
+
+  packages:
+    # npm versions can't be replaced: these are the packages that `publish` uploads, byte for byte.
+    name: Build and test the numbered npm packages
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      # The oldest Node the npm package supports runs the bundle.
+        with:
+          fetch-depth: 0
+      # The oldest Node the CLI supports runs its bundle.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: "22"
+          node-version: "22.13.0"
       - run: echo "CLI_NODE=$(node -p process.execPath)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # The version to publish (the tag's, or main's per-commit one), so `quaso version` says it.
-      - name: Set the version
-        env:
-          VERSION: ${{ needs.check.outputs.version }}
-        run: jq --arg version "$VERSION" '.version = $version' package.json > package.json.next && mv package.json.next package.json
+      - run: node scripts/stamp_version.ts
       - run: npm run build:cli
+        env:
+          PACKAGE_HOMEPAGE: ${{ github.event.repository.homepage }}
       - run: node scripts/cli_e2e.ts --node "$CLI_NODE"
+      - run: npm run build:cloudflare
+        env:
+          QUASO_IMAGE: ${{ vars.DOCKERHUB_IMAGE || format('{0}/quaso', github.repository_owner) }}
+      - name: The Cloudflare package's example files deploy, in a dry run
+        run: |
+          package="$(jq --raw-output .name packages/cloudflare/dist/package.json)"
+          packed="$(npm pack --pack-destination "$RUNNER_TEMP" ./packages/cloudflare/dist)"
+          mkdir "$RUNNER_TEMP/quaso" && cd "$RUNNER_TEMP/quaso"
+          npm install --save-exact "../$packed"
+          cp "node_modules/$package/example/"* .
+          npx wrangler deploy --dry-run --containers-rollout none
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cli-npm
           path: packages/cli/dist
           if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cloudflare-npm
+          path: packages/cloudflare/dist
+          if-no-files-found: error
 
-  npm:
-    name: Publish the CLI to npm
-    if: github.ref_type == 'tag'
-    needs: [check, test, validate]
+  publish:
+    name: Publish ${{ needs.version.outputs.version }}
+    if: vars.PUBLISH == 'true'
+    needs: [version, checks, cloudflare, image, acceptance, packages]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
-      contents: read
-      id-token: write
+      contents: write # the tag
+      id-token: write # npm trusted publishing and provenance
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      IMAGE: ${{ vars.DOCKERHUB_IMAGE || format('{0}/quaso', github.repository_owner) }}
     steps:
-      # Trusted publishing (OIDC, no token) needs npm 11.5.1 or later, which Node 24 ships.
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: "24"
-          registry-url: https://registry.npmjs.org
-      # The package the test job built and tested, byte for byte.
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: cli-npm
-          path: dist
-      - name: The package's version is the tag's (and package.json's)
-        run: test "$(jq -r .version dist/package.json)" = "${{ needs.check.outputs.version }}"
-      # `latest` is the newest release until a stable version exists. After that, a version
-      # such as 1.5.0-rc.1 goes to `next`, so `npm install` never picks a release candidate.
-      - id: tag
-        name: Choose the npm tag
-        working-directory: dist
-        env:
-          VERSION: ${{ needs.check.outputs.version }}
-        run: |
-          name="$(jq -r .name package.json)"
-          versions="$(npm view "$name" versions --json 2>/dev/null || echo '[]')"
-          stable="$(echo "$versions" | jq '[if type == "array" then .[] else . end | select(contains("-") | not)] | length')"
-          if [[ "$VERSION" == *-* && "$stable" -gt 0 ]]; then tag=next; else tag=latest; fi
-          echo "$name@$VERSION goes to $tag ($stable stable versions published)"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - name: Publish
-        working-directory: dist
-        # npm trusts this workflow (npm trust github <package> --file release.yml): it
-        # authenticates with the job's OIDC token and adds provenance by itself.
-        run: npm publish --access public --tag "${{ steps.tag.outputs.tag }}"
-
-  npm-main:
-    name: Publish main's CLI to npm
-    if: github.ref_type == 'branch'
-    needs: [check, test]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: "24"
-          registry-url: https://registry.npmjs.org
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: cli-npm
-          path: dist
-      - name: The package's version is main's
-        run: test "$(jq -r .version dist/package.json)" = "${{ needs.check.outputs.version }}"
-      - name: Publish under the `main` tag
-        working-directory: dist
-        # Never `latest`: `npm install` keeps picking releases.
-        run: npm publish --access public --tag main
-
-  docker:
-    name: Publish the Docker image
-    if: github.ref_type == 'tag'
-    needs: [check, test, validate]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
+      # No `npm ci` here: no dependency's code runs in the job that holds the publishing rights.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+      # Somebody can start an old commit's run again, which must not take `latest` back.
+      - name: No later version is published
+        run: |
+          later="$(git tag --contains "$GITHUB_SHA" --list 'v*' | grep --invert-match --line-regexp "v$VERSION" || true)"
+          if [ -n "$later" ]; then
+            echo "::error::This commit is part of a version that is already published: ${later//$'\n'/, }"
+            exit 1
+          fi
+      - run: node scripts/stamp_version.ts
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # 1.4.217, 1.4, 1 and latest.
       - id: meta
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
-          images: ${{ vars.DOCKERHUB_IMAGE || format('{0}/quaso', github.repository_owner) }}
-          # 1.4.2, 1.4 and 1 for v1.4.2; pre-releases only get their own version. `latest`
-          # follows main (docker.yml).
+          images: ${{ env.IMAGE }}
           tags: |
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=semver,pattern={{major}}
-          flavor: |
-            latest=false
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+            type=semver,pattern={{version}},value=${{ env.VERSION }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ env.VERSION }}
+            type=semver,pattern={{major}},value=${{ env.VERSION }}
+            type=raw,value=latest
+      - name: Push the image to Docker Hub
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: deploy/Dockerfile
@@ -215,29 +158,56 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  notes:
-    name: Publish release notes
-    if: github.ref_type == 'tag'
-    needs: [check, npm, docker]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      # After the image, whose build would otherwise get these files in its context.
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - name: Write notes and upgrade steps
-        env:
-          RELEASE_VERSION: ${{ needs.check.outputs.version }}
-        run: node scripts/release_notes.ts > release-notes.md
-      - name: Create the release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_VERSION: ${{ needs.check.outputs.version }}
+          name: cli-npm
+          path: cli-npm
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: cloudflare-npm
+          path: cloudflare-npm
+
+      # A run that is started again finds what it published before (`npm view` succeeds). Without
+      # --tag, npm itself refuses a version lower than the newest one published.
+      - name: Publish the CLI to npm
+        working-directory: cli-npm
         run: |
-          args=()
-          if [[ "$RELEASE_VERSION" == *-* ]]; then args+=(--prerelease); fi
-          gh release create "v$RELEASE_VERSION" --verify-tag --title "Quaso $RELEASE_VERSION" --notes-file release-notes.md "${args[@]}"
+          package="$(jq --raw-output '"\(.name)@\(.version)"' package.json)"
+          npm view "$package" version 2> /dev/null || npm publish --access public
+      # The image and the CLI are out by now, so a problem here fails the job after the tag.
+      - name: Publish the Cloudflare package to npm
+        id: cloudflare
+        continue-on-error: true
+        working-directory: cloudflare-npm
+        run: |
+          package="$(jq --raw-output '"\(.name)@\(.version)"' package.json)"
+          npm view "$package" version 2> /dev/null || npm publish --access public
+
+      # A tag means that the image and the CLI of that version exist.
+      - name: Tag the commit
+        run: git push origin "$GITHUB_SHA:refs/tags/v$VERSION"
+
+      - name: The Cloudflare package is published too
+        if: steps.cloudflare.outcome == 'failure'
+        run: |
+          echo "::error::The image and the CLI are published, but not the Cloudflare package. npm must know the package and trust release.yml: see docs/contributing/releasing.md. Then choose Re-run failed jobs."
+          exit 1
+
+  website:
+    name: Website
+    needs: publish
+    uses: ./.github/workflows/site.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write # GitHub Pages checks who deploys
+
+  staging:
+    name: Staging
+    if: vars.STAGING_URL != ''
+    needs: [version, publish]
+    uses: ./.github/workflows/staging.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+    secrets: inherit

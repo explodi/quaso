@@ -3,12 +3,14 @@
  * The public Worker serves the website itself, and caches reads and forwards requests to the
  * server in the container; storage handlers are private outbound bindings.
  */
+import { API_BASE } from "@quaso/core";
 import { type Logger } from "@quaso/service";
 import { serveWithCache } from "./cache.ts";
 import { serveWebsite } from "./website.ts";
 import { CONTAINER_NAME, locationHint, QuasoContainer } from "./container.ts";
 import { createLogger } from "./log.ts";
 import { servePublishedFile } from "./files.ts";
+import { addVersionProblem } from "./version_check.ts";
 export { QuasoContainer };
 export { ContainerProxy } from "@cloudflare/containers";
 
@@ -22,29 +24,17 @@ export default {
     const url = new URL(request.url);
     if (/^\/(internal|batch|object|objects)(\/|$)/.test(url.pathname))
       return error(404, "not_found", "The internal service API is not available.");
-    const maintenance = env as unknown as Record<string, unknown>;
-    const paused = maintenance.QUASO_RESTORE_PAUSED === "true";
-    const control = /^\/api\/v1\/restore\/(pause|resume)$/.exec(url.pathname);
-    if (control) {
-      const key = maintenance.QUASO_RESTORE_KEY;
-      const resuming = control[1] === "resume" && typeof key === "string";
-      if (!paused && !resuming) return error(404, "not_found", "Restore control is not enabled.");
-      const provided = request.headers.get("Authorization")?.replace(/^Bearer /, "") ?? "";
-      if (request.method !== "POST" || typeof key !== "string" || !sameKey(key, provided))
-        return error(403, "forbidden", "Restore control requires the temporary operator key.");
-      const controller = containerStub(env);
-      const body = (await request.json()) as { force?: unknown };
-      if (control[1] === "pause") await controller.pauseForRestore(key, body.force === true);
-      else {
-        await controller.resumeAfterRestore(key, body.force === true);
-      }
-      return Response.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
+    const local = ["localhost", "127.0.0.1"].includes(url.hostname);
+    if (url.protocol === "http:" && !local) {
+      url.protocol = "https:";
+      return Response.redirect(url.href, 308);
     }
+    const paused = env.QUASO_PAUSED === "true";
     const read = request.method === "GET" || request.method === "HEAD";
-    if (read && url.pathname === "/wake") return await wakeStatus(env, paused);
+    if (read && url.pathname === "/wake") return await wakeStatus(env, request.url);
     if (read && !SERVER_PATHS.test(url.pathname)) return await serveWebsite(request, env);
     if (paused)
-      return error(503, "unavailable", "The instance is paused for restoration.", {
+      return error(503, "unavailable", "The instance is paused. Try again soon.", {
         "Retry-After": "60",
       });
     const log = createLogger("worker");
@@ -68,10 +58,9 @@ export default {
  * Whether the server is ready, for the website's and the CLI's waking-up screens. Asking
  * starts a sleeping server, so that it boots while the website is already on screen.
  */
-async function wakeStatus(env: Env, paused: boolean): Promise<Response> {
+async function wakeStatus(env: Env, url: string): Promise<Response> {
   const headers = { "Cache-Control": "private, no-store" };
-  if (paused) return Response.json({ state: "paused" }, { headers });
-  const status = await containerStub(env).startupStatus();
+  const status = await containerStub(env).startupStatus(url);
   return Response.json(status, { headers });
 }
 
@@ -82,14 +71,6 @@ function containerStub(env: Env) {
     namespace.idFromName(CONTAINER_NAME),
     hint ? { locationHint: hint } : undefined,
   );
-}
-
-function sameKey(expected: string, actual: string): boolean {
-  if (expected.length !== 64 || actual.length !== 64) return false;
-  let difference = 0;
-  for (let index = 0; index < 64; index++)
-    difference |= expected.charCodeAt(index) ^ actual.charCodeAt(index);
-  return difference === 0;
 }
 
 /** The request's ID, for the server and the logs: Cloudflare's `CF-Ray`, when it has one. */
@@ -148,7 +129,8 @@ async function toContainer(
     });
     return unavailable();
   }
-  return response;
+  const isAdminInfo = request.method === "GET" && url.pathname === `${API_BASE}/admin`;
+  return isAdminInfo && response.ok ? await addVersionProblem(response) : response;
 }
 
 /**

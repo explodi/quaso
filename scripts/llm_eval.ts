@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import * as fs from "node:fs/promises";
 /**
- * The opt-in LLM evaluation (S0.6, S5.8; design open question 4), `npm run test:llm`:
+ * The opt-in LLM evaluation (design open question 4), `npm run test:llm`:
  * translates the development fixture's strings (or another project's, with `--project`, in
  * ICU MessageFormat with `--icu`) into German, Polish and Japanese with each model, through the service's own batching, prompts, checks and
  * retries (an in-memory service with the selected provider), so the numbers are production's.

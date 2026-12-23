@@ -45,7 +45,7 @@ export async function copyInto(db: DatabaseSync, path: string): Promise<void> {
 /**
  * Writes a consistent copy of the database file at `source` to `path`, like `copyInto`,
  * but on a connection of its own in a worker: copying a large database takes seconds, and
- * the server's requests go on meanwhile (design §8).
+ * the server's requests go on meanwhile.
  */
 export async function snapshotInWorker(source: string, path: string): Promise<void> {
   const target = join(await fs.realpath(dirname(path)), basename(path));

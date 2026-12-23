@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The editor in a browser (S7.5–S7.7, S7.9): keyboard navigation in the string list and the
+ * The editor in a browser: keyboard navigation in the string list and the
  * file tree, the shortcuts, plural inputs with example numbers, right-to-left inputs, live
  * checks, and a failed save that keeps the text.
  */

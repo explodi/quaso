@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Passwords (design §5.8, S6.1): PBKDF2-SHA-256 through Web Crypto, with a random 16-byte
+ * Passwords: PBKDF2-SHA-256 through Web Crypto, with a random 16-byte
  * salt per password and the iteration count stored next to the hash, so it can be raised
  * later (a sign-in rehashes a password stored with fewer iterations). Hashes depend only
  * on the password and per-user salt, so changing the instance signing key cannot lock

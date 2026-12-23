@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * `quaso.config.json`, the CLI's config file (design §5.10, CLI-2). The CLI validates it
+ * `quaso.config.json`, the CLI's config file. The CLI validates it
  * with this schema, and the server publishes its JSON Schema at `/schema/config-v1.json`.
  */
 import { globProblem, globToRegExp } from "./glob.ts";
@@ -149,7 +149,7 @@ export const QuasoConfig = s.object({
   hostname: s
     .string({ minLength: 1 })
     .optional()
-    .describe("The Quaso instance, such as translate.yourgame.com. QUASO_HOSTNAME wins over it."),
+    .describe("The Quaso instance, such as translate.example.com. QUASO_HOSTNAME wins over it."),
   descriptionSuffix: s
     .string({ minLength: 1, maxLength: 100 })
     .optional()
@@ -175,7 +175,7 @@ export const QuasoConfig = s.object({
     .array(LengthLimit)
     .optional()
     .describe(
-      "Maximum lengths, such as for app store fields (FMT-4). They win over limits set on the website.",
+      "Maximum lengths, such as for app store fields. They win over limits set on the website.",
     ),
   pluralExclusions: s.array(PluralExclusion).optional(),
   arguments: ArgumentDeclarations.optional(),

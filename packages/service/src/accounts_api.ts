@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The service's methods for people (Sprint 6, design §5.8): sign-in and sessions, the
+ * The service's methods for people: sign-in and sessions, the
  * first start, accounts, volunteers and the team, suggestions and review, and direct
  * edits. `ServiceApi` extends this interface, so they cross the internal HTTP API like
  * every other method.
@@ -101,7 +101,7 @@ export interface TranslationTarget {
 }
 
 export interface AccountsApi {
-  // --- Sessions (S6.1, S6.2).
+  // --- Sessions.
   /** Anyone: the signed-in person (null for others), and whether setup is still needed. */
   getSession(
     actor: Actor,
@@ -119,7 +119,7 @@ export interface AccountsApi {
   /** Anyone holding the session's ID. */
   signOut(actor: Actor, input: { sessionId: string }): Promise<{ ok: true }>;
 
-  // --- First start (S6.3).
+  // --- First start.
   /**
    * System only: while there is no administrator, the setup credential (`token`, supplied by
    * the operator, or one generated for internal tooling); null afterwards.
@@ -134,7 +134,7 @@ export interface AccountsApi {
   /** System, development instances only: a session for the developer account. */
   devSignIn(actor: Actor, input: WithUserAgent): Promise<SignedIn>;
 
-  // --- Other ways to sign in (S6.4).
+  // --- Other ways to sign in.
   /** System only (the server's OAuth callback). */
   signInWithIdentity(actor: Actor, input: IdentityInput): Promise<IdentityResult>;
   /** The signed-in person; refused for their last way to sign in. */
@@ -156,7 +156,7 @@ export interface AccountsApi {
   /** Administrators: a reset link to pass on, for teams without an email service. */
   createResetLink(actor: Actor, input: { userId: number; baseUrl: string }): Promise<ResetLink>;
 
-  // --- The account (S6.10, OPS-3).
+  // --- The account.
   /** The signed-in person. */
   getAccount(actor: Actor, input: Record<string, never>): Promise<UserInfo>;
   /**
@@ -170,7 +170,7 @@ export interface AccountsApi {
   /** The signed-in person, with their password when the account has one. */
   deleteAccount(actor: Actor, input: DeleteAccountRequest): Promise<{ ok: true }>;
 
-  // --- Volunteers and the team (S6.6, ROLE-1 to ROLE-3).
+  // --- Volunteers and the team.
   /** A signed-in person without a role. The server checks `humanCheck`. */
   requestVolunteer(actor: Actor, input: VolunteerRequest): Promise<UserInfo>;
   /** Administrators. */
@@ -195,7 +195,7 @@ export interface AccountsApi {
   /** Anyone: whether an invite link is still valid, for the sign-up page. */
   checkInvite(actor: Actor, input: { token: string }): Promise<InviteCheck>;
 
-  // --- Suggestions and review (S6.7, S6.8; STR-2, WEB-4).
+  // --- Suggestions and review.
   /** Contributors and above, in their languages. */
   suggest(
     actor: Actor,
@@ -211,7 +211,7 @@ export interface AccountsApi {
   /** Managers and administrators, in their languages. */
   reviewSuggestions(actor: Actor, input: ReviewRequest): Promise<ReviewResult>;
 
-  // --- Direct edits (S6.9): managers and administrators, in their languages.
+  // --- Direct edits: managers and administrators, in their languages.
   /** Blue. */
   saveTranslation(
     actor: Actor,

@@ -20,9 +20,10 @@ language that isn't their first.
 
 ## Reporting
 
-Report problems privately to the maintainers, through the contact listed on the project's
-repository. Reports are handled confidentially. Maintainers may remove content, and warn or ban
-participants who break this code, in any of the project's spaces.
+**TODO for the project's owner: give a private address for reports here.**
+
+Reports are handled confidentially. Maintainers may remove content, and warn or ban participants who
+break this code, in any of the project's spaces.
 
 This code is adapted from the [Contributor Covenant](https://www.contributor-covenant.org/), version
 2.1.

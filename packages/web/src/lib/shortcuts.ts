@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The editor's keyboard shortcuts (design §5.9, S7.6), as a pure function of the key event,
+ * The editor's keyboard shortcuts, as a pure function of the key event,
  * and the list the shortcuts dialog shows.
  */
 

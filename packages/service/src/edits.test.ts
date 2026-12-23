@@ -56,7 +56,7 @@ test("edits: a manager's save is blue and approved by them; stale saves conflict
   ]);
 });
 
-test("edits: a save that drops a placeholder is refused (acceptance test 9, person path)", async () => {
+test("edits: a save that drops a placeholder is refused", async () => {
   using instance = await projectService();
   const manager = addUser(instance.sql, "manager");
   const error = await rejectsWith(

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * A forgotten password (S7.2): with an email service, the server sends a reset link;
+ * A forgotten password: with an email service, the server sends a reset link;
  * without one, an administrator creates a reset link on the Team page and passes it on.
  */
 import { type FormEvent, useState } from "react";

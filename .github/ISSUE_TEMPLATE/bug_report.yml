@@ -1,0 +1,44 @@
+name: Bug report
+description: Something doesn't work as documented
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Say what you expected, too. Remove API keys, passwords and private text from logs.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How do you run it?
+      options:
+        - Only the CLI, no server
+        - Cloudflare
+        - Docker Compose
+        - Somewhere else
+        - From source (npm run dev)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Quaso version
+      description: Run `npx quaso version`, or look at the instance's Administration page.
+      placeholder: 1.0.120
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser, or Node.js version and operating system for the CLI

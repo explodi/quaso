@@ -134,3 +134,71 @@ test("status: a config language the instance lacks is a warning, and untranslate
   expect(run.stderr).toContain("pl is in quaso.config.json but not on the instance yet");
   expect(run.stdout).toContain("pl: 10 untranslated");
 });
+
+const LOCAL_PROJECT = {
+  "quaso.config.json": { ...CONFIG, languages: ["de"] },
+  "src/locales/en/common.json": '{ "title": "Quest", "ok": "Fine", "play": "Play" }\n',
+  "src/locales/de/common.json": '{ "title": "Abenteuer", "ok": "Gut", "play": "Play" }\n',
+  // "title" was translated from another text; "ok" from the current one.
+  "quaso.lock.json": {
+    version: 1,
+    translations: {
+      de: { "common.json": { '["title"]': "0000000000000000" } },
+    },
+  },
+};
+
+test("status without an instance counts as an instance does, and needs no key", async () => {
+  await withProject(LOCAL_PROJECT, async (dir) => {
+    const run = await runCli(["status", "--json"], { cwd: dir, env: {} });
+    expect(run.code, run.stderr).toBe(0);
+    const { result } = JSON.parse(run.stdout);
+    expect(result.local).toBe(true);
+    expect(result.languages).toHaveLength(1);
+    // An outdated translation is green and outdated, and counts as translated.
+    expect(result.languages[0]).toMatchObject({
+      tag: "de",
+      strings: 3,
+      untranslated: 1,
+      green: 2,
+      blue: 0,
+      outdated: 1,
+      pending: 0,
+      qa: 0,
+      wordsLeft: 1,
+      translatedPercent: 66,
+      proofreadPercent: 0,
+    });
+  });
+});
+
+test("status --fail-on without an instance exits with code 7", async () => {
+  await withProject(LOCAL_PROJECT, async (dir) => {
+    const args = ["status", "--fail-on", "untranslated,outdated"];
+    const run = await runCli(args, { cwd: dir, env: {} });
+    expect(run.code, run.stderr).toBe(7);
+    expect(run.stdout).toContain(
+      "--fail-on untranslated,outdated: met (de: 1 untranslated, de: 1 outdated)",
+    );
+  });
+});
+
+test("status --local ignores the instance the config names", async () => {
+  const project = {
+    ...LOCAL_PROJECT,
+    "quaso.config.json": { ...CONFIG, languages: ["de"], hostname: "quaso.test" },
+  };
+  await withProject(project, async (dir) => {
+    const run = await runCli(["status", "--local"], { cwd: dir, env: {} });
+    expect(run.code, run.stderr).toBe(0);
+    expect(run.stdout).toContain("66% • 0%");
+  });
+});
+
+test("status without an instance refuses a language the config doesn't list", async () => {
+  await withProject(LOCAL_PROJECT, async (dir) => {
+    const run = await runCli(["status", "--language", "it"], { cwd: dir, env: {} });
+    expect(run.code).toBe(2);
+    expect(run.stderr).toContain("quaso.config.json doesn't list the language it.");
+  });
+});

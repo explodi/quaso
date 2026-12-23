@@ -6,7 +6,7 @@
  * The documentation pages exist only in the built site: build.ts (`npm run site:build`)
  * renders the Markdown in docs/ to site/dist/, together with the landing page, and
  * `npm run site:preview` builds the site and serves site/dist/ with `vite preview`.
- * The published site doesn't come from `vite build`: it ships no JavaScript.
+ * The published site doesn't come from `vite build`: its pages are complete without JavaScript.
  */
 import { defineConfig } from "vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";

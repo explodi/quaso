@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { missingHeaders } from "./check_headers.ts";
 import { isAllowed } from "./check_licenses.ts";
+import { planningReferences } from "./check_references.ts";
 
 test("licence expressions: permissive passes, copyleft fails", () => {
   for (const ok of ["MIT", "(MIT OR Apache-2.0)", "BSD-3-Clause", "ISC", "Apache-2.0 AND MIT"]) {
@@ -39,4 +40,22 @@ test("files without the SPDX header are reported", async () => {
   } finally {
     await fs.rm(dir, { recursive: true });
   }
+});
+
+test("lines that cite planning notes are reported, and public standards are not", () => {
+  const text = [
+    "// The rules of design §5.10.",
+    "// A stub until Sprint 6.",
+    "// S4.11: the end-to-end scenario.",
+    "// The LLM never writes over blue, LLM-4.",
+    "// The initial hash value (FIPS 180-4 §5.3.3).",
+    "// Keeps the last three sprints of a runner.",
+    "const checksum = 'SHA-256';",
+  ].join("\n");
+  expect(planningReferences(text)).toStrictEqual([
+    "1: // The rules of design §5.10.",
+    "2: // A stub until Sprint 6.",
+    "3: // S4.11: the end-to-end scenario.",
+    "4: // The LLM never writes over blue, LLM-4.",
+  ]);
 });

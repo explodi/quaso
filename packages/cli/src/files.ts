@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Local files and the server's paths (design §5.5, §5.10, CLI-5). A source file's server
+ * Local files and the server's paths. A source file's server
  * path is its path below the folder where its glob starts (`common.json`,
  * `menus/main.json`), inside its mapping's `folder` when it has one; a translation's local
  * path comes from the config's `translation` pattern. The CLI computes every local path itself: a path from the server is only a key
@@ -171,7 +171,7 @@ export function absolutePath(project: Project, path: string): string {
 }
 
 /**
- * Checks an output path before anything is written (CLI-5): never the source language,
+ * Checks an output path before anything is written: never the source language,
  * never a source file or the config file, never outside the project folder. Paths compare
  * without case, as on macOS and Windows. Throws a usage error (exit code 2).
  */
@@ -371,6 +371,6 @@ function resolveFileArg(
   const more = sources.files.length > 10 ? ", …" : "";
   throw usageError(`${arg} isn't one of the source files of ${project.configName}.`, {
     code: "unknown_file",
-    hint: `Name a file by its server path (${known}${more}) or by its local path.`,
+    hint: `Name a file by its path, or by its path below the source folder: ${known}${more}.`,
   });
 }

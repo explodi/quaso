@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The lock file (design §3, §5.12): one server per data folder. The server holds an
+ * The lock file: one server per data folder. The server holds an
  * exclusive lock on `quaso.lock` for as long as it runs; the operating system releases it
  * when the process ends, even after a crash.
  */

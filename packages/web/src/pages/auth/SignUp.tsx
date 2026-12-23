@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Create an account (S7.2): email, password (at least 10 characters) and a display name.
+ * Create an account: email, password (at least 10 characters) and a display name.
  * An invite link's token (`?invite=`) is checked and passed on, and says the role it gives.
  */
 import type { InviteCheck } from "@quaso/core";

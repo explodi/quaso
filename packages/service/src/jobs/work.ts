@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /**
- * What a job has left to do (design §5.6). The work is declarative, worked out from the
+ * What a job has left to do. The work is declarative, worked out from the
  * scope each time: for each of the scope's languages and each active translatable string in
  * scope, the pair needs work when
  *
  * - it is untranslated (`translate`);
- * - re-translating, and it is green (`translate`; never a current blue one, LLM-4);
+ * - re-translating, and it is green (`translate`; never a current blue one);
  * - it is outdated and the scope takes outdated translations (`update`), green or blue alike:
  *   proofreading vouches for the English it was made for, not the English now;
  *
@@ -356,7 +356,7 @@ export function hasWork(ctx: Context, scope: WorkScope): boolean {
   return scope.languages.some((language) => workIn(ctx, scope, language, 1).length > 0);
 }
 
-/** A batch: neighbouring strings of one file, in one language (design §5.6). */
+/** A batch: neighbouring strings of one file, in one language. */
 export interface Batch {
   language: string;
   fileId: number;

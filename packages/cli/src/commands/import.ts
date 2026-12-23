@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * `quaso import` (design §5.10, S4.8, CLI-7): reads the translation files the config points
+ * `quaso import`: reads the translation files the config points
  * to and sends them, one language at a time, as green or blue. The instance skips values
  * identical to the English (unless `--keep-identical`), keeps blue translations (unless
  * `--overwrite`), and refuses values that fail the quality checks: they are listed, and the

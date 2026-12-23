@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** LATER-1 to LATER-3 through real accounts, service writes and the rendered website. */
+/** Suggestions, comments and the other community features through real accounts, service writes and the rendered website. */
 import { assert, expect } from "vitest";
 
 import type { Page } from "puppeteer";
@@ -187,7 +187,7 @@ browserTest(
     await fill(tab.page, "Comment", "Does Play mean start a game?");
     await tab.page.evaluate(() => {
       const label = [...document.querySelectorAll("label")].find((l) =>
-        l.textContent?.includes("Problem in the English"),
+        l.textContent?.includes("Problem in the source text"),
       )!;
       label.querySelector<HTMLInputElement>("input")!.click();
     });

@@ -185,7 +185,7 @@ test("Crowdin partial conversion reports unsupported entries and leaves the sour
   - source: /other/*.json
     translation: /%unsupported%/%original_file_name%
 `;
-  await withProject({ "crowdin.yml": yaml }, async (dir) => {
+  await withProject({ "crowdin.yml": yaml, "en/a.json": "{}" }, async (dir) => {
     const run = await runCli(
       ["init", "--from-crowdin", "crowdin.yml", "--languages", "de", "--json"],
       { cwd: dir },

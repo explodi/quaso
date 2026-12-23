@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * `quaso upload` (design §5.5, §5.10, S4.5): sends the source files unchanged, each with its
+ * `quaso upload`: sends the source files unchanged, each with its
  * server path, and reports what was added, changed and removed. The server parses them, so
  * a parser fix never needs a new CLI.
  */
@@ -834,8 +834,9 @@ function importCommand(
   return commandLine([
     "quaso",
     "import",
+    // Green: only a person can say that these translations are proofread.
     "--as",
-    "blue",
+    "green",
     ...languageArgs,
     ...paths.flatMap((path) => ["--file", path]),
   ]);

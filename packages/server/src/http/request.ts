@@ -168,17 +168,16 @@ export interface ConnectionInfo {
 }
 
 /**
- * The client's address: the first `X-Forwarded-For` entry when we trust the proxy (it sets
- * the header), or the connection's address.
+ * The client's address: what the proxy in front wrote in `header`, or the connection's
+ * address without a proxy. Proxies append to `X-Forwarded-For`, so only its last entry is
+ * the proxy's own: the client can send the others.
  */
 export function clientIp(
   request: Request,
   info: ConnectionInfo | undefined,
-  trustProxy: boolean,
+  header: string | null,
 ): string | null {
-  if (trustProxy) {
-    const forwarded = request.headers.get("X-Forwarded-For")?.split(",")[0]?.trim();
-    if (forwarded) return forwarded;
-  }
+  const forwarded = header && request.headers.get(header)?.split(",").at(-1)?.trim();
+  if (forwarded) return forwarded;
   return info?.remoteAddr?.hostname ?? null;
 }

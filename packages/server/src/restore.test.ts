@@ -15,11 +15,10 @@ import { testConfig } from "./testing/helpers.ts";
 import { backupKey } from "../../service/src/stored_backups.ts";
 
 const MAIN = fromFileUrl(new URL("../main.ts", import.meta.url));
-const SECRET_KEY = "r".repeat(64);
 
 function run(args: string[], env: Record<string, string>, cwd: string) {
   const { status, stderr } = spawnSync(process.execPath, [MAIN, ...args], {
-    env: { ...process.env, SECRET_KEY, ...env },
+    env: { ...process.env, ...env },
     cwd,
     encoding: "utf8",
   });
@@ -28,10 +27,7 @@ function run(args: string[], env: Record<string, string>, cwd: string) {
 
 /** A local instance with a project, and its export, for comparing. */
 async function sourceInstance(dataDir: string) {
-  const local = await startLocalService(
-    testConfig({ DATA_DIR: dataDir, SECRET_KEY }),
-    silentLogger,
-  );
+  const local = await startLocalService(testConfig({ DATA_DIR: dataDir }), silentLogger);
   await local.service.upload(SYSTEM, {
     files: [
       {
@@ -55,10 +51,7 @@ async function sourceInstance(dataDir: string) {
 }
 
 async function exportOf(dataDir: string) {
-  const local = await startLocalService(
-    testConfig({ DATA_DIR: dataDir, SECRET_KEY }),
-    silentLogger,
-  );
+  const local = await startLocalService(testConfig({ DATA_DIR: dataDir }), silentLogger);
   try {
     return (await local.service.exportFiles(SYSTEM, {})).files;
   } finally {
@@ -123,7 +116,7 @@ test(
 test("snapshots record the last backup for the admin page", async () => {
   const dir = await fs.realpath(await fs.mkdtemp(join(tmpdir(), "quaso-test-")));
   try {
-    const local = await startLocalService(testConfig({ DATA_DIR: dir, SECRET_KEY }), silentLogger);
+    const local = await startLocalService(testConfig({ DATA_DIR: dir }), silentLogger);
     try {
       const [row] = local.storage.sql.query<{ id: number }>(
         "INSERT INTO users (email, display_name, role, created_at) VALUES ('a@b.c', 'A', 'administrator', 1) RETURNING id",

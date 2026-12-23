@@ -1,139 +1,123 @@
-# Configuration reference
+# Server settings
 
-Use environment variables for server startup, `quaso.cloudflare.jsonc` for Cloudflare deployment,
-and **Settings** for project choices, provider keys and retention. This page describes all three.
+A Quaso server reads environment variables when it starts, and keeps every other setting in its database.
+This page lists the variables first, and then the **Settings** page. The CLI has its own
+[variables](cli.md) and its [config file](config-file.md).
 
-The process environment takes precedence over a `.env` file in the working directory. Empty values
-count as unset. On/off settings accept `true/false`, `1/0`, `yes/no` and `on/off`. Startup reports
-all invalid settings together. The supplied [environment template](../deploy/.env.example) lists the
-server variables. Restart the server after changing its environment. For Docker Compose, run
-`docker compose up -d` to apply changes to `.env`; `docker compose restart` does not load a changed
-environment.
+## Set a variable
 
-In the tables, **Docker** also includes a server run with Node from a checkout, or the development server. **Both** means local
-storage and Cloudflare; on Cloudflare set credentials as Worker secrets, and the Worker passes them
-to the server in the container. Do not put secrets in git. See [Docker](deploy-docker.md) and
-[Cloudflare](deploy-cloudflare.md) setup.
+With Docker Compose, write variables in the `.env` file beside `compose.yaml`, one for each line. Then run
+`docker compose up -d`: the `docker compose restart` command does not read a changed file. On another host,
+set them where the host keeps environment variables.
 
-## Required for your setup
+The server also reads a `.env` file in its working folder. A variable in the environment wins over the
+file. An empty value counts as not set. On and off settings take `true` or `false`, `1` or `0`, `yes` or
+`no`, and `on` or `off`.
 
-| Variable       | Default | Applies to | Example                 | Meaning                                                                                                              |
-| -------------- | ------- | ---------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `QUASO_DOMAIN` | unset   | Docker     | `translate.example.com` | Hostname Caddy serves. Sets the default `PUBLIC_URL`; needed by the supplied Compose file.                           |
-| `SECRET_KEY`   | unset   | Cloudflare | `openssl rand -hex 32`  | At least 32 characters. `cf:setup` generates this Worker secret. The server generates separate keys in its database. |
+When a value is wrong, the server does not start, and its log lists every problem at once. The
+[`.env.example` file](../deploy/.env.example) holds every variable with a comment.
 
-## Sign-in and email
+On Cloudflare, the deployment sets the variables that the server needs. To set another one, see
+[Server settings](cloudflare-reference.md#server-settings).
 
-| Variable                | Default | Applies to | Example                | Meaning                                                                               |
-| ----------------------- | ------- | ---------- | ---------------------- | ------------------------------------------------------------------------------------- |
-| `SETUP_KEY`             | unset   | Both       | `openssl rand -hex 16` | At least 16 characters; required until initial setup completes. Enter it at `/setup`. |
-| `GITHUB_CLIENT_ID`      | unset   | Both       | `your-client-id`       | GitHub OAuth client ID; set with its secret.                                          |
-| `GITHUB_CLIENT_SECRET`  | unset   | Both       | `your-client-secret`   | GitHub OAuth secret.                                                                  |
-| `DISCORD_CLIENT_ID`     | unset   | Both       | `your-client-id`       | Discord OAuth client ID; set with its secret.                                         |
-| `DISCORD_CLIENT_SECRET` | unset   | Both       | `your-client-secret`   | Discord OAuth secret.                                                                 |
-| `TURNSTILE_SITE_KEY`    | unset   | Both       | `your-site-key`        | Optional human-check site key; set with the secret.                                   |
-| `TURNSTILE_SECRET_KEY`  | unset   | Both       | `your-secret-key`      | Human-check secret for sign-up and volunteer requests.                                |
+## Address and network
 
-## LLM
+| Variable       | Default                                                | Meaning                                                                                                        |
+| -------------- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `QUASO_DOMAIN` | Not set                                                | The domain for Docker Compose, such as `translate.example.com`. The supplied `compose.yaml` needs it           |
+| `PUBLIC_URL`   | `https://<QUASO_DOMAIN>`, or `http://localhost:<PORT>` | The address people open, without a path. Quaso uses it in emails and for sign-in                               |
+| `TRUST_PROXY`  | `false`; `true` in the supplied `compose.yaml`         | Where a proxy writes the visitor's address: `true` for the last entry of `X-Forwarded-For`, or a header's name |
+| `PORT`         | `8000`                                                 | The port the server listens on                                                                                 |
+| `CORS_ORIGINS` | Not set                                                | Other websites that may call the API for a signed-in person, separated by commas. Most servers do not need it  |
 
-Quaso uses a large language model (LLM) for machine translation. Configure Google Gemini, Anthropic Claude, or both in **Settings → AI
-translation**. Save and test each key on its own card. Quaso stores the API key in the instance database and never returns its value through
-the settings API or website. Write-only access does not mean encryption at rest: protect the
-database and any full storage copies.
+You need no `PUBLIC_URL` at `http://localhost:8000`, an IP address, a one-word name, or a name that ends
+in `.local`, `.lan`, `.internal` or `.home.arpa`. Any other name needs it, and so does HTTPS. A server
+that gets a request for a name it does not know refuses it.
 
-The default model is `gemini-flash-latest`. Adding an Anthropic key first changes that default
-to `claude-haiku-5-5`. Settings groups the available models by provider. Each model uses its
-provider's key; a request never switches to another provider when it fails. Gemini model lists
-exclude speech, image, audio, live, robotics, and computer-use models. If no
-models are available, enter a model name. A saved model remains selectable even if it is no longer
-listed. **Model for editor suggestions** and **Meaning-check model** each follow the project model
-by default; set either to use another model for that task, including one from the other provider.
-Safety filter settings apply only to Gemini; Anthropic uses its own safety rules.
+Set `TRUST_PROXY` only behind a proxy. For a proxy with a header of its own, use the header's name, such
+as `Fly-Client-IP` or `X-Real-IP`.
 
-Requests in parallel default to 4 (range 1–64), and the monthly token budget defaults to unlimited.
-A positive integer sets that budget; clearing it removes the limit. Jobs resume when the budget is
-raised or cleared. New job work reads changed settings and keys without restarting the server; a
-request already in progress can finish with its previous settings.
+## Setup and sign-in
 
-Automatic translation on upload is on by default. Reuse of translations of identical source text
-(`translationMemory`) is off by default. Automatic meaning checks are also off. When enabled with
-the defaults, they check proofread translations on save and approval, and count against the monthly
-token budget. These checks report warnings; review them before deciding whether to change a
-translation. See [the translation workflow](workflow.md) and [the website guide](website.md).
+| Variable                                     | Default                          | Meaning                                                                   |
+| -------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------- |
+| `SETUP_KEY`                                  | The server makes one and logs it | The key that the setup page asks for, at least 16 characters              |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`   | Not set                          | A sign-in button for GitHub. Set both                                     |
+| `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET` | Not set                          | A sign-in button for Discord. Set both                                    |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Not set                          | A Cloudflare Turnstile check on the sign-up and volunteer forms. Set both |
 
-The server does not read `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `LLM_CONCURRENCY`, or
-`LLM_MONTHLY_TOKEN_BUDGET` from the environment.
+When you create the app at GitHub or Discord, enter this address as its callback:
+`https://translate.example.com/auth/github/callback`, or the same with `discord`.
 
-## Storage and backups
+The setup key stops working after someone creates the administrator. The server never logs a key that you
+set yourself.
 
-| Variable   | Default                          | Applies to | Example | Meaning                                                                                                                          |
-| ---------- | -------------------------------- | ---------- | ------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `DATA_DIR` | `/data`; `.quaso` in development | Docker     | `/data` | Local database, lock file, temporary files and object store. Instance keys are in the database. Ignored with Cloudflare storage. |
+## Storage and logs
 
-## Cloudflare
+| Variable           | Default                                | Meaning                                                                          |
+| ------------------ | -------------------------------------- | -------------------------------------------------------------------------------- |
+| `DATA_DIR`         | `/data`                                | The folder for the database, the files and the backups                           |
+| `LOG_LEVEL`        | `info`                                 | The lowest level to log: `debug`, `info`, `warn` or `error`                      |
+| `WEB_DIR`          | The website that comes with the server | Another folder with a built website                                              |
+| `QUASO_DEV`        | `false`                                | A server for development, where anyone can sign in. **Never use it in public**   |
+| `QUASO_CLOUDFLARE` | `false`                                | Storage on Cloudflare. The Cloudflare deployment sets it; leave it out elsewhere |
 
-`QUASO_CLOUDFLARE` set to `true` selects the server's private D1 and R2 storage. The container
-controller sets it; leave it unset for Docker and VM deployments. This mode generates its
-credentials in the database and reaches storage through fixed private hostnames.
+One more variable belongs to `compose.yaml` and not to the server. Set `QUASO_IMAGE` to choose the version
+to run, such as `explodi/quaso:1.0.120`.
 
-The deployment reads each named environment from `quaso.cloudflare.jsonc`. It records the account,
-hostname, Worker name, D1 database ID and name, R2 bucket name, image and these settings:
+## AI translation
 
-| Setting        | Default            | Example | Meaning                                                                                                                                                           |
-| -------------- | ------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sleepAfter`   | 10m; 5m in staging | `30m`   | Inactivity timeout before the container sleeps (the Worker's `CONTAINER_SLEEP_AFTER`).                                                                            |
-| `locationHint` | unset              | `weur`  | Preferred region for creating D1, R2 and the container controller. Setup accepts `wnam`, `enam`, `weur`, `eeur`, `apac` or `oc`. It does not guarantee placement. |
+An administrator changes these in **Settings → AI translation**. The server does not read LLM keys from
+its environment.
 
-Changing a location hint does not move an existing database or bucket. Use `cf:setup` to create an
-instance and `cf:deploy --env production` to apply later hostname, image or sleep settings. Use
-`--image` to override the saved image for one deployment without changing the instance file. Keep
-the source checkout and image on the same tested release. See
-[Cloudflare deployment](deploy-cloudflare.md).
+| Setting                                            | Default               | Meaning                                                                                |
+| -------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------------- |
+| Gemini key, Anthropic Claude key                   | Not set               | Enter one or both. Quaso never shows a saved key again                                 |
+| **Model**                                          | `gemini-flash-latest` | The model for jobs. If your first key is for Claude, the default is `claude-haiku-5-5` |
+| **Model for editor suggestions**                   | The project model     | A faster model for the suggestions beside the editor                                   |
+| **Requests in parallel**                           | 4                     | How many requests run at the same time, from 1 to 64                                   |
+| **Monthly token budget**                           | No limit              | Jobs stop when the project has used this many tokens in a month                        |
+| **Automatically translate on upload**              | On                    | Translate new and changed strings after each upload                                    |
+| **Update outdated translations**                   | On                    | Also translate strings whose source text changed, proofread ones too                   |
+| **Reuse translations of identical source strings** | Off                   | Copy a translation of the same text instead of asking the LLM                          |
+| **Automatically compare translation meaning**      | Off                   | Ask a model to look for changes in meaning, and mark what it finds                     |
 
-## Operations
+Each model uses the key of its own provider. When a request fails, Quaso does not switch to the other
+provider. A change applies to the next request, without a restart.
 
-| Variable       | Default                                           | Applies to | Example                                               | Meaning                                                                                               |
-| -------------- | ------------------------------------------------- | ---------- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `PUBLIC_URL`   | `https://QUASO_DOMAIN` or `http://localhost:PORT` | Both       | `https://translate.example.com`                       | Public origin, without a path. Used in links and OAuth callbacks.                                     |
-| `PORT`         | 8000                                              | Docker     | `8000`                                                | Listening port, integer 1–65535. Cloudflare container uses 8000.                                      |
-| `TRUST_PROXY`  | false; true in supplied Compose `.env`            | Both       | `true`                                                | Trust forwarded client IP and request ID only behind a trusted proxy. Cloudflare container sets true. |
-| `LOG_LEVEL`    | `info`                                            | Both       | `warn`                                                | `debug`, `info`, `warn` or `error`; JSON logs to standard output.                                     |
-| `CORS_ORIGINS` | empty                                             | Both       | `https://app.example.com,https://preview.example.com` | Comma-separated origins allowed to call the API with credentials. No wildcards or paths.              |
-| `WEB_DIR`      | bundled website or `packages/web/dist`            | Docker     | `/srv/quaso-web`                                      | Another built website directory.                                                                      |
-| `QUASO_DEV`    | false                                             | Docker     | `1`                                                   | Development data, test sign-in and fake translator. Never enable on a public instance.                |
+The page also has your instructions for the LLM, the prompt, the reference languages and the Gemini
+safety level. A repository can keep these settings in its config file: see
+[the `settings` field](config-file.md#settings). An upload then stores them over the values on the
+website.
 
-## CLI and build settings
+## Email delivery
 
-`QUASO_HOSTNAME` and `QUASO_API_KEY` are CLI settings, not server settings; see [the CLI](cli.md).
-The CLI reads `GEMINI_API_KEY` and `ANTHROPIC_API_KEY` only to
-[translate without an instance](translate-without-an-instance.md).
-The project website build accepts `BASE_PATH` and `SITE_REPOSITORY_URL`; see
-[releasing](releasing.md). Project name, languages, plural overrides, translation instructions,
-prompt, request grouping and quality checks are stored in the database and edited in Settings. They
-are not environment variables. A repository can keep many of them in
-[the `settings` field](cli.md#the-settings-field) of its config file; each upload then stores them
-over the values in Settings.
+Without email, everything works except emails: an administrator creates password reset links on the
+**Team** page. To send email, go to **Settings → Email delivery**, choose Resend, Postmark or Cloudflare,
+and enter the sender address and the API key. Cloudflare also needs your account ID.
 
-## Retention settings
+Your provider must accept your domain as a sender. Send a test message to yourself, and check that it
+arrives.
 
-**Settings → History & retention** controls `fileHistoryDays` (default 90, range 0–36500) and
-`backupRetentionDays` (default 30, range 1–36500). Changes apply on the next cleanup or backup,
-without restarting. Zero file-history days removes replaced versions at the next cleanup; current
-versions are always kept. Local backups retain every copy younger than 48 hours, then the newest
-copy per UTC day within the configured window. Cloudflare keeps nightly exports within that window.
-The server ignores the former retention environment variables.
+## History and retention
 
-## Email settings
+An administrator sets these in **Settings → History & retention**:
 
-**Settings → Email delivery** stores the provider (Off, Resend, Postmark or Cloudflare), sender
-address and, for Cloudflare, account ID. Enter the email API key there, save the configuration and
-send a test to an address you control. The provider must authorize your sender domain. Changes apply
-to the next message without restarting. The server ignores the former email environment variables.
-Test success means the provider accepted the message; check the recipient inbox for delivery.
+| Setting                   | Default | Meaning                                                                        |
+| ------------------------- | ------- | ------------------------------------------------------------------------------ |
+| **File history days**     | 90      | How long Quaso keeps replaced versions of the published files, from 0 to 36500 |
+| **Backup retention days** | 30      | How long Quaso keeps automatic backups, from 1 to 36500                        |
+
+A change applies at the next backup or cleanup. See
+[Know the automatic backups](backups.md#know-the-automatic-backups) for when Quaso makes them.
 
 ## Language requests
 
-**Settings → Language requests** enables the public request board and member voting. It is off by
-default. Turning it off hides the board and rejects new requests and votes; existing votes are kept
-and appear again when enabled. People must sign in to submit or vote on a request. Public visitors
-can read the board.
+**Settings → Language requests** lets members ask for a language and vote for it. It is off by default.
+When you turn it off, Quaso hides the board and keeps the requests and votes.
+
+## See also
+
+- **[Config file](config-file.md).** The settings that live in your repository.
+- **[Deploy with Docker Compose](deploy-docker.md).** Where the `.env` file goes.
+- **[Security and privacy](security.md).** Which settings protect a public server.

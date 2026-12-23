@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { requestProvider } from "../llm/configuration.ts";
 /**
- * The job runner (design §5.6, S5.1): `service.alarm()` calls `runJobs`, which
+ * The job runner: `service.alarm()` calls `runJobs`, which
  *
  * 1. pauses every job when there is no provider or the monthly token budget is used up,
  *    and resumes those the budget paused once it allows;

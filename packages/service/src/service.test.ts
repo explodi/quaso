@@ -194,7 +194,7 @@ test("uploads are logged", async () => {
   expect(lines[1][1]?.added).toBe(1);
 });
 
-test("acceptance test 2: after an upload, every string is red in every language", async () => {
+test("after an upload, every string is red in every language", async () => {
   using instance = await startTestService();
   const token = await createToken(instance.service, "upload");
   await uploadJson(
@@ -228,7 +228,7 @@ test("acceptance test 2: after an upload, every string is red in every language"
   }
 });
 
-test("acceptance test 7: changed English makes translations outdated; the old one is downloaded until updated", async () => {
+test("changed English makes translations outdated; the old one is downloaded until updated", async () => {
   using instance = await startTestService();
   const english = { title: "Wayfarer", play: "Play" };
   await uploadJson(instance.service, { "common.json": english }, { languages: ["de"] });

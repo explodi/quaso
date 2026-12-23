@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import * as fs from "node:fs/promises";
 /**
- * Keeps `core` and `service` portable (design §3): they run in the Node server, in `workerd` inside a
+ * Keeps `core` and `service` portable: they run in the Node server, in `workerd` inside a
  * Durable Object, and (`core`) in browsers and the CLI. Their code, tests excepted, may only
  * use web-standard APIs and their ports: no `Deno.*`, no `node:`, `jsr:`, `npm:` or `@std/`
  * imports, and nothing from the server.
@@ -30,7 +30,7 @@ if (import.meta.main) {
     });
   }
   if (problems.length > 0) {
-    console.error("core and service must stay portable (design §3):");
+    console.error("core and service must stay portable:");
     for (const problem of problems) console.error(`  ${problem}`);
     process.exit(1);
   }

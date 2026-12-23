@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
- * `quaso translate` (design §5.6, §5.10, S5.6; LLM-2): asks the instance's LLM to translate
- * the untranslated strings (and, with `--retranslate`, the green ones again) of the config's
- * languages or `--language`, in every file or `--file`. By default it waits for the job,
- * with its progress on stderr, and exits with code 6 when strings failed; `--no-wait` only
- * starts it, and `--dry-run` counts the strings and estimates the tokens.
+ * `quaso translate`: asks the LLM to translate the untranslated and outdated strings (and, with
+ * `--retranslate`, the green ones again) of the config's languages or `--language`, in every
+ * file or `--file`. Without an instance, the CLI does the work (`local.ts`); with one, it starts
+ * a job there and waits for it, unless `--no-wait`. Strings that failed make the exit code 6.
  */
 import {
   type CreateJobRequest,
@@ -24,23 +23,21 @@ import { count, type Output, table } from "../output.ts";
 
 export const translate: Command = {
   name: "translate",
-  summary: "Ask the LLM to translate untranslated strings, and wait for it",
+  summary: "Translate what is missing or outdated with an LLM",
   description: [
-    "Starts an LLM translation job on the instance for the untranslated strings of the " +
-      "config's languages (or --language), in every file (or --file). Outdated translations " +
-      "are updated too, proofread (blue) ones included: proofreading holds only for the " +
-      "English it was made for, and comes back if that English does. --retranslate also " +
-      "translates green (not yet proofread) strings again; current proofread strings never " +
-      "change.",
-    "Every result goes through the quality checks. By default the command waits for the " +
-      "job, with its progress on stderr, and lists the strings that failed as " +
-      "file › key (lang): reason, with exit code 6. --no-wait only starts the job. --dry-run " +
-      "counts the strings and words, and estimates the requests and tokens.",
-    "Without an instance (no QUASO_HOSTNAME and no hostname in the config, or with --local), " +
-      "the CLI translates by itself: it reads the config's settings and the context files, " +
-      "asks the LLM with the key in GEMINI_API_KEY or ANTHROPIC_API_KEY, and writes the " +
-      "translation files. quaso.lock.json records the source text each translation was made " +
-      "for; commit it with them.",
+    "Asks the LLM for the strings of the config's languages (or --language) that have no " +
+      "translation, or one made for older source text, in every file (or --file). Every answer " +
+      "goes through the quality checks; the strings that fail are listed as " +
+      "file › key (lang): reason, with exit code 6.",
+    "Without an instance, set GEMINI_API_KEY or ANTHROPIC_API_KEY: the CLI asks the LLM itself, " +
+      "reads the config's settings and the context files, and writes the translation files. " +
+      "quaso.lock.json records the source text each translation was made for; commit it with " +
+      "them. A string that fails keeps the translation it had. When you stop the command, or the " +
+      "provider stops answering, finished translations are saved and the next run goes on.",
+    "With an instance (QUASO_HOSTNAME, or hostname in the config), it starts a translation job " +
+      "there and waits for it; quaso download then writes the files. Outdated proofread (blue) " +
+      "strings are updated too, because proofreading holds only for the text it was made for. " +
+      "Current proofread strings never change.",
   ],
   options: [
     {
@@ -54,8 +51,8 @@ export const translate: Command = {
       type: "multiple",
       value: "<path>",
       description:
-        "Only this source file (a server path such as common.json, or a local " +
-        "path); repeatable",
+        "Only this source file: its path, or its path below the source folder, such as " +
+        "common.json; repeatable",
     },
     {
       name: "retranslate",
@@ -78,12 +75,12 @@ export const translate: Command = {
       name: "model",
       type: "string",
       value: "<name>",
-      description: "The model for this run, instead of the instance's (such as gemini-2.5-pro)",
+      description: "The model for this run, such as gemini-flash-latest or claude-haiku-5-5",
     },
     {
       name: "no-wait",
       type: "boolean",
-      description: "Start the job and exit, without waiting for it",
+      description: "With an instance: start the job and exit, without waiting for it",
     },
     {
       name: "local",
@@ -98,14 +95,13 @@ export const translate: Command = {
       description: "Count the strings and words, and estimate the requests and tokens",
     },
   ],
-  exitCodes: [0, 1, 2, 3, 4, 6],
+  exitCodes: [0, 1, 2, 3, 4, 5, 6, 130, 143],
   examples: [
     "quaso translate",
     "quaso translate --language de,fr --file common.json",
     "quaso translate --dry-run",
     'quaso translate --retranslate --instruction "Address the player informally"',
     "quaso translate --no-wait --json",
-    "GEMINI_API_KEY=… quaso translate --local",
   ],
   async run(ctx: Context) {
     for (const tag of values(ctx.args, "language")) {
@@ -122,10 +118,7 @@ export const translate: Command = {
       }
     }
     const named = values(ctx.args, "file");
-    const files =
-      named.length > 0
-        ? resolveFileArgs(project, sources, ctx.cwd, named).map((file) => file.server)
-        : undefined;
+    const files = named.length > 0 ? resolveFileArgs(project, sources, ctx.cwd, named) : null;
     const dryRun = flag(ctx.args, "dry-run");
     const instruction = option(ctx.args, "instruction");
     const model = option(ctx.args, "model");
@@ -133,9 +126,16 @@ export const translate: Command = {
       if (flag(ctx.args, "no-wait")) {
         throw usageError("--no-wait needs an instance: without one, the CLI does the translating.");
       }
+      const unlisted = requested.find((language) => !project.languages.includes(language));
+      if (unlisted !== undefined) {
+        throw usageError(`${project.configName} doesn't list the language ${unlisted}.`, {
+          code: "unknown_language",
+          hint: `Add it to "languages" first. The config has ${project.languages.join(", ")}.`,
+        });
+      }
       return translateLocally(ctx, project, sources, {
         languages: requested.length > 0 ? requested : project.languages,
-        files: named.length > 0 ? resolveFileArgs(project, sources, ctx.cwd, named) : null,
+        files,
         retranslate: flag(ctx.args, "retranslate"),
         qa: flag(ctx.args, "qa"),
         instruction: instruction?.trim() || undefined,
@@ -146,7 +146,7 @@ export const translate: Command = {
     const request: CreateJobRequest = {
       languages: requested.length > 0 ? requested : project.languages,
     };
-    if (files) request.files = files;
+    if (files !== null) request.files = files.map((file) => file.server);
     if (flag(ctx.args, "retranslate")) request.retranslate = true;
     if (flag(ctx.args, "qa")) request.qa = true;
     if (instruction !== undefined && instruction.trim() !== "") request.instruction = instruction;

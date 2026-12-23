@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
- * Every permission check goes through `can` (design §4, §5.8): the service decides what an
- * actor may do, next to the data. `permissions_table.test.ts` checks the whole table of
- * design §5.8: every action for every kind of actor, with and without language limits.
+ * Every permission check goes through `can`: the service decides what an
+ * actor may do, next to the data. `permissions_table.test.ts` checks the whole
+ * table: every action for every kind of actor, with and without language limits.
  */
 import { canonicalLanguageTag, type Role, type TokenScope } from "@quaso/core";
 import type { Actor } from "./api.ts";
@@ -57,13 +57,13 @@ export const ACTIONS = [
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
-/** What each API key scope allows (OPS-3). */
+/** What each API key scope allows. */
 const SCOPES: Record<TokenScope, readonly Action[]> = {
   read: ["read", "download"],
   upload: ["read", "download", "upload", "convert", "translate", "usage"],
 };
 
-/** What each role allows (design §5.8). */
+/** What each role allows. */
 const ROLES: Record<Role, readonly Action[]> = {
   none: ["read", "volunteer", "account", "requestLanguage"],
   contributor: ["read", "suggest", "account", "comment", "requestLanguage"],
@@ -85,7 +85,7 @@ const ROLES: Record<Role, readonly Action[]> = {
   administrator: ACTIONS.filter((action) => action !== "volunteer"),
 };
 
-/** Actions limited to a person's languages (ROLE-3), when a language is given. */
+/** Actions limited to a person's languages, when a language is given. */
 const LIMITED: ReadonlySet<Action> = new Set(["suggest", "edit", "review", "glossary", "comment"]);
 
 /**
@@ -212,7 +212,7 @@ export function syncPermissions(ctx: Context, actor: Actor): Permissions {
 }
 
 /**
- * The languages a person, or the person who created a key, is limited to (ROLE-3), canonical;
+ * The languages a person, or the person who created a key, is limited to, canonical;
  * null when nothing limits them: administrators, people without a list, the system's keys and
  * the system. For work that spans
  * languages, such as LLM jobs, which `can` doesn't limit (a job names many at once).

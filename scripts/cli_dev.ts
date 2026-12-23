@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import * as fs from "node:fs/promises";
 /**
- * `npm run cli <command>` (design §5.13): the CLI from source, against the development
+ * `npm run cli <command>`: the CLI from source, against the development
  * server of `npm run dev`. It sets `QUASO_HOSTNAME=http://localhost:8000` and
  * `QUASO_API_KEY` from `.quaso/dev-api-key` when they aren't set, and runs the CLI in this
  * process with the remaining arguments.

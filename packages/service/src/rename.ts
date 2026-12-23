@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
- * Renaming keys (STR-6, design §5.5): the translations, suggestions and history of a string
+ * Renaming keys: the translations, suggestions and history of a string
  * the English no longer has move to a string it has, in the same file and of the same
  * kind. Uploads do it with `quaso upload --rename old=new`; administrators do it on the
- * website (`POST /renames`, S10.1) after an upload suggested it. Both use the code here.
+ * website (`POST /renames`) after an upload suggested it. Both use the code here.
  * Translations only the LLM wrote on the new key give way to the old key's.
  */
 import type { RenameRequest, RenameResult } from "@quaso/core";
@@ -295,7 +295,7 @@ export function planRenameMove(
 }
 
 /**
- * `POST /renames` (administrators, S10.1): one rename, as an upload's `--rename` makes it,
+ * `POST /renames` (administrators): one rename, as an upload's `--rename` makes it,
  * in its own transaction, with the history event and an activity row. A rename already
  * made changes nothing.
  */

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * The website's entry point (design §5.9): a static React app that reads the API's address
- * from `/config.json` (§5.12), then renders. Meanwhile it asks whether the server is awake,
+ * The website's entry point: a static React app that reads the API's address
+ * from `/config.json`, then renders. Meanwhile it asks whether the server is awake,
  * which starts a sleeping one, and asks again whenever the tab comes back into view or into focus, since
  * the server may have fallen asleep in the meantime. It runs under the server's Content
  * Security Policy: no inline scripts, no eval, and styles only from our stylesheet and style

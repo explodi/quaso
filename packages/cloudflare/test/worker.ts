@@ -38,15 +38,6 @@ export class TestObject extends DurableObject {
  */
 export class FakeContainer extends DurableObject {
   #served = 0;
-  async pauseForRestore(key: string, force: boolean) {
-    await this.ctx.storage.put("restoreControl", ["pause", key, force]);
-  }
-  async resumeAfterRestore(key: string, force: boolean) {
-    await this.ctx.storage.put("restoreControl", ["resume", key, force]);
-  }
-  async restoreControl() {
-    return this.ctx.storage.get("restoreControl");
-  }
   /** Ready, unless a test set another status with `setStartupStatus`. */
   async startupStatus(): Promise<StartupStatus> {
     return (await this.ctx.storage.get<StartupStatus>("startupStatus")) ?? { state: "ready" };

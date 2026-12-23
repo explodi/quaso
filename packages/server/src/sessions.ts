@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * The session cookie (design §5.8, S6.2): `quaso_session` carries the session's ID and a
- * token signed with `SECRET_KEY`, valid for an hour, that names the user. The server checks
+ * The session cookie: `quaso_session` carries the session's ID and a
+ * token signed with the instance's key, valid for an hour, that names the user. The server checks
  * the signature itself for public reads; private reads, writes and OAuth flows always check
  * the session with the service. Expired or invalid tokens also need that check before renewal. With
  * Cloudflare storage, most reads need no call to the Durable Object. Revoked sessions
@@ -10,7 +10,7 @@
  *
  * The cookie: `<session ID>.<base64url JSON { uid, exp }>.<base64url HMAC-SHA-256>`, where
  * the signature covers the session ID too. Attributes: `HttpOnly; SameSite=Lax; Path=/`,
- * `Max-Age` 30 days, and `Secure` except for plain-http local addresses.
+ * `Max-Age` 30 days, and `Secure` when the public address is https.
  */
 import { Buffer } from "node:buffer";
 import { type ServiceApi, SYSTEM } from "@quaso/service";
@@ -53,13 +53,13 @@ export interface CookieSession {
 
 export interface SessionCookiesOptions {
   secretKey: string;
-  /** Add `Secure`: everything but plain-http local addresses. */
+  /** Add `Secure`: the public address is https. */
   secure: boolean;
   service: Pick<ServiceApi, "resolveSession">;
   now?: () => number;
 }
 
-/** Whether the cookie can go without `Secure`: a plain-http local address. */
+/** Whether this is a plain-http address of this machine: what `PUBLIC_URL` defaults to. */
 export function insecureLocal(publicUrl: string): boolean {
   const url = URL.parse(publicUrl);
   return (
@@ -81,7 +81,7 @@ export function readCookie(request: Request, name: string): string | null {
   return null;
 }
 
-/** Signs and checks values with an HMAC-SHA-256 key derived from `SECRET_KEY`, per purpose. */
+/** Signs and checks values with an HMAC-SHA-256 key derived from the instance's, per purpose. */
 export class Signer {
   readonly #key: Promise<CryptoKey>;
 

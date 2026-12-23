@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** Sprint 8 acceptance: real accounts, real writes and real exports through the browser. */
+/** Managing a project: real accounts, real writes and real exports through the browser. */
 import { assert, expect } from "vitest";
 
 import type { Page } from "puppeteer";

@@ -1,102 +1,30 @@
-# Add Quaso to your game
+# Connect your repository to a server
 
-Connect your game repository to Quaso, choose where translations go, and add checks before a
-release. Quaso supports [i18next and ICU MessageFormat in JSON files and Markdown documents](file-formats.md). The downloaded files become ordinary
-game assets; the game needs no connection to Quaso at runtime.
+Your game's repository and your Quaso server stay in step through four commands: `upload`, `translate`,
+`download` and `status`. This page explains which files go up, where the translations come back, and
+what happens to edits in your repository.
 
-## Before you start
+To connect a repository for the first time, follow [Translate with your team](quickstart-team.md). If
+your translations are in Crowdin, start with [Migrate from Crowdin](migrate-from-crowdin.md).
 
-You need a Quaso instance, an API key with the `upload` scope, and Node 22 or later with npm.
-Create the key while signed in as an administrator, in **Account → API keys**.
-A key follows its creator's current role; an upload scope alone does not grant file access. To host an instance, follow
-[Deploy with Docker](deploy-docker.md) or [Deploy on Cloudflare](deploy-cloudflare.md).
+## Use the everyday loop
 
-These instructions describe current `main`. The examples install the `main` CLI package; for a
-tagged release, use the CLI and documentation from that release. Keep the package version matched
-to your instance.
+After you change your source text, run:
 
-The examples use English source files in `src/locales/en/` and German, French, and Polish as target
-languages. Replace the example hostname, key, paths, and language tags with your own values. For
-an existing Crowdin project, use [Migrate from Crowdin](migrate-from-crowdin.md) instead.
+```sh
+npx quaso upload --wait
+npx quaso download
+```
 
-## Choose the message format
+The first command sends your source files and waits for the new translations. The second one writes them
+into your repository. To see what each command would change first, add `--dry-run`.
 
-Before the first upload, open **Settings → Placeholders** as an administrator. Leave
-**ICU MessageFormat** off for i18next JSON v4 (`{{name}}` and separate plural keys). Turn it on
-for ICU MessageFormat (`{name}` and plural or select blocks inside strings), including i18next-icu.
-The setting applies to all JSON strings and Markdown documents in the project.
+A server translates new strings after an upload when it has an LLM key. If you turned that setting off,
+run `npx quaso translate` between the two commands.
 
-The CLI commands and file mappings below work for both. See the
-[comparison and source examples](file-formats.md#choose-your-message-format) for the differences.
+## Choose the files
 
-## Connect and upload
-
-1. In your game repository, install the command-line interface (CLI) and set the connection values:
-
-   ```sh
-   npm install --save-dev @quaso-i18n/cli@main
-   export QUASO_HOSTNAME=translate.example.com
-   export QUASO_API_KEY='your upload API key'
-   ```
-
-   These environment commands work in a POSIX shell, such as Bash or Zsh. For project tasks that
-   load a `.env` file, follow [Connect the repository](workflow.md#1-connect-the-repository).
-   Commit your package lockfile. Keep the API key out of version control.
-
-2. Create the config:
-
-   ```sh
-   npx quaso init --languages de,fr,pl
-   ```
-
-   Check `quaso.config.json` before continuing. The default source language is `en` and the source
-   pattern is `src/locales/en/**/*.json`. If your source language differs, pass `--source` to
-   `init`. If a config already exists, edit it; `init` does not overwrite it.
-
-3. Preview the upload, check the listed files, then upload:
-
-   ```sh
-   npx quaso upload --dry-run
-   npx quaso upload
-   ```
-
-   Open **Sources** on the website and check the file paths and counts. Upload adds the target
-   languages listed in the config. A full upload hides files missing from the upload, while
-   retaining their translations and history. Use `upload --file` for a partial upload.
-
-4. Translate on the website or start a job:
-
-   ```sh
-   npx quaso translate
-   ```
-
-   This command requires a Gemini or Anthropic key in **Settings → AI translation**. An upload can already
-   start a job when automatic translation is enabled; use `upload --wait` to wait for that job.
-   You can also translate by hand without a Gemini or Anthropic key. Follow [the translation workflow](workflow.md)
-   to review a language and use it as a reference for later jobs.
-
-5. Download, check the result, and test your game:
-
-   ```sh
-   npx quaso download --dry-run
-   npx quaso download
-   npx quaso status --fail-on untranslated
-   git diff -- src/locales
-   ```
-
-   A missing translation downloads as source text by default. Download includes green, blue, and
-   outdated accepted translations by default; it excludes pending suggestions. The status command exits with
-   code 7 if any selected language has untranslated strings. Add `--fail-on outdated,green` if the
-   release requires current, proofread text. These conditions do not check quality assurance (QA) errors; review the
-   **QA** counts separately. See [Translation concepts](concepts.md) for the states and counts.
-
-   If download reports a local edit, it keeps that file and exits with code 6. Import the edit or
-   review it before using `download --overwrite-local`. Keep `.quaso/` in `.gitignore`; the CLI
-   stores its previous downloads there to detect local changes.
-
-## Configure paths and languages
-
-Use `quaso.config.json` to define the source files and each language's output path:
+The `files` field of `quaso.config.json` says where your source files are and where translations go:
 
 ```json
 {
@@ -107,78 +35,79 @@ Use `quaso.config.json` to define the source files and each language's output pa
     {
       "source": "src/locales/en/**/*.json",
       "translation": "src/locales/{lang}/{path}",
-      "exclude": ["src/locales/en/private/**"]
+      "exclude": ["src/locales/en/debug/**"]
     }
   ]
 }
 ```
 
-In this config, `src/locales/en/ui/menu.json` becomes `src/locales/pl/ui/menu.json` for Polish.
-`{path}` is the path below the fixed part of the source pattern. `{lang}` is the language tag,
-replaced by `languageMapping` where set: Simplified Chinese uses the folder `zh-CN`, while its
-language tag remains `zh-Hans`.
+With this file, `src/locales/en/ui/menu.json` becomes `src/locales/pl/ui/menu.json` for Polish. The
+`languageMapping` field writes Simplified Chinese to the folder `zh-CN`, if your game uses that name.
 
-To translate Markdown documents, add another file rule, such as `"source": "text/en/**/*.md"`
-with `"translation": "text/{lang}/{path}"`. Each file is translated as one text, of at most 6,000
-words for the LLM. See [File formats](file-formats.md) for the document rules.
+An upload hides files that are no longer in your repository. **Their translations stay on the server and
+come back with the file.** To upload one file and leave the others alone, use
+`npx quaso upload --file menu.json`.
 
-Keep source and translation folders separate. The CLI checks output paths before writing any
-file and refuses writes outside the project or over source files. A second download writes only
-files whose contents changed.
+See [`quaso.config.json` reference](config-file.md) for every field.
 
-If a target language is maintained in your repository, set `translationsInRepository` to its
-language tag. Every upload then imports its selected local files as proofread, replacing values
-on the instance. Review import refusals before proceeding. For a one-time import that keeps
-existing proofread values, use `upload --import-translations es:blue` instead.
+## Rename a key
 
-See [the CLI config reference](cli.md#the-config-file) for all fields, patterns, and path rules.
-See [File formats](file-formats.md) for placeholders, plural groups, ICU blocks, and length limits.
+When you rename a key and keep its text, the upload suggests the command that moves its translations:
 
-## CI
-
-For continuous integration (CI), use separate workflows to upload source changes and prepare
-translations for release. The [Quaso Quest example](../examples/demo-game/README.md) includes both:
-
-- [Upload source strings](../examples/demo-game/.github/workflows/translations-upload.yml) runs
-  when source files or the config change on `main` or `master`.
-- [Prepare translations for release](../examples/demo-game/.github/workflows/translations-download.yml)
-  runs manually or as a reusable workflow. It downloads, checks for untranslated strings, and
-  opens a pull request. Merge that request and run your game tests before creating a release tag.
-
-To use these workflows:
-
-1. Set the repository variable `QUASO_HOSTNAME` to your instance hostname and the repository secret
-   `QUASO_API_KEY` to an upload key. A download-only workflow can use a separate read key created by an administrator.
-2. Copy the workflows and change `src/locales/fr/` to your source path. Adjust the branch name and
-   output paths to match your repository. Commit the CLI dependency and lockfile so `npm ci` works.
-3. Enable **Allow GitHub Actions to create and approve pull requests** in repository settings.
-4. Run the download workflow manually and review its pull request before relying on it for releases.
-   A fresh runner has no download state, so existing translations can count as local edits.
-   The example stops when that happens. If your target files are generated and all local changes
-   have been imported, use `download --overwrite-local` in your copy of the workflow; review its
-   pull request before merging.
-
-If the game lives below the repository root, also set `defaults.run.working-directory` for shell
-steps. Trigger paths and the pull request's `add-paths` still need paths from the repository root.
-
-Pull requests created or updated with `GITHUB_TOKEN` can start workflows that require a person
-to approve the runs. For automatic runs without that approval step, use a suitable GitHub App
-token or personal access token. Check [GitHub's workflow trigger guidance](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
-for the events and access rules that apply to your repository.
-
-## Load the downloaded files
-
-[Quaso Quest](../examples/demo-game/README.md) is a playable example with French sources and English
-and German targets. Its [i18next setup](../examples/demo-game/src/i18n.js) loads language files and
-falls back to French while translations are missing.
-
-From a Quaso checkout, run:
-
-```sh
-cd examples/demo-game
-npm install
-npm run dev
+```text
+Possible renames (a removed key and an added key with the same English):
+  src/locales/en/common.json › saved → gameSaved
+    quaso upload --rename common.json:saved=gameSaved
 ```
 
-Follow the example's README to start a local Quaso instance, upload its source files, and download
-translations. Select English or German in the game to check the result.
+Run the command with `npx` to keep the translations and their history.
+
+## Describe a string
+
+A description tells translators and the LLM where a string appears. Write descriptions in a file next to
+the source file, with the same keys. For `common.json`, use `common.descriptions.json`:
+
+```json
+{
+  "menu": { "play": "The button on the title screen. One word." }
+}
+```
+
+The upload sends the descriptions. The game does not need this file, and Quaso does not translate it.
+You can also keep descriptions in the source file: see
+[`descriptionSuffix`](config-file.md#descriptionsuffix).
+
+## Protect edits in your repository
+
+A download never replaces a translation that someone changed in your repository since the last download.
+It keeps the file, lists the string as `local edit`, and ends with exit code 6. Send the edited file to
+the server, then download again:
+
+```sh
+npx quaso import --as green --language de --file src/locales/de/common.json
+npx quaso download
+```
+
+Use `--as blue` if a person checked the whole file: **it marks every translation in the file as
+proofread.** A translation that is already proofread on the server stays, unless you add `--overwrite`.
+
+To drop your edits instead, use `npx quaso download --overwrite-local`.
+
+The CLI keeps a record of each download in the `.quaso` folder. Add `.quaso/` to `.gitignore`.
+
+## Keep a language in the repository
+
+If a person writes one language in the repository and not on the website, name it in the config file:
+
+```json
+"translationsInRepository": ["es"]
+```
+
+Each upload then sends the Spanish files as proofread translations. **They replace the values on the
+server.**
+
+## Next steps
+
+- **[Translate in CI](ci.md).** Run the loop after each change.
+- **[CLI reference](cli.md).** Every command, option and exit code.
+- **[Give the LLM context](context-files.md).** Describe whole files and folders.

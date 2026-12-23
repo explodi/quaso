@@ -29,14 +29,9 @@ import { startLocalService } from "../local_service.ts";
 import { testConfig } from "../testing/helpers.ts";
 import { jsonBackupResponse, restoreFile, sqliteBackupResponse } from "./backup_files.ts";
 
-const SECRET_KEY = "b".repeat(64);
-
 test("downloaded snapshots erase credentials while the operator database retains them", async () => {
   const dir = await tempDir();
-  const local = await startLocalService(
-    testConfig({ DATA_DIR: join(dir, "data"), SECRET_KEY }),
-    silentLogger,
-  );
+  const local = await startLocalService(testConfig({ DATA_DIR: join(dir, "data") }), silentLogger);
   const credential = "provider-key-only-in-operator-storage-8d0b";
   const target = await memoryService();
   try {
@@ -87,7 +82,6 @@ async function memoryService(): Promise<Instance> {
   const service = createService({
     sql: database.sql,
     scheduler: { schedule() {}, cancel() {} },
-    secretKey: SECRET_KEY,
     logger: silentLogger,
   });
   await service.start();
@@ -252,10 +246,7 @@ test("the JSON document with Cloudflare storage is one moment's copy too, and re
 
 test("with local storage the JSON document is read from a snapshot: later writes aren't in it", async () => {
   const dir = await tempDir();
-  const local = await startLocalService(
-    testConfig({ DATA_DIR: join(dir, "data"), SECRET_KEY }),
-    silentLogger,
-  );
+  const local = await startLocalService(testConfig({ DATA_DIR: join(dir, "data") }), silentLogger);
   const target = await memoryService();
   try {
     const admin = await project(local.service, local.storage.sql);
@@ -310,10 +301,7 @@ async function readOnly(dir: string, on: boolean): Promise<void> {
 
 test("SQLite backups restore from a read-only folder, and leave nothing beside them", async () => {
   const dir = await tempDir();
-  const local = await startLocalService(
-    testConfig({ DATA_DIR: join(dir, "data"), SECRET_KEY }),
-    silentLogger,
-  );
+  const local = await startLocalService(testConfig({ DATA_DIR: join(dir, "data") }), silentLogger);
   const mount = join(dir, "backups");
   await fs.mkdir(mount);
   try {
@@ -386,7 +374,7 @@ test("Beta 1 SQLite and JSON backups are rejected before the destination changes
     const before = await target.service.backupInfo(SYSTEM, {});
     const sqliteError = await restoreFile(target.service, path).catch((error: unknown) => error);
     assert(sqliteError instanceof ServiceError);
-    expect(sqliteError.message).toContain("Beta 1 (1.0.0-rc.1) backups are not supported");
+    expect(sqliteError.message).toContain("Beta 1 backups are not supported");
     const jsonPath = join(dir, "beta-1.json");
     await fs.writeFile(
       jsonPath,
@@ -399,12 +387,12 @@ test("Beta 1 SQLite and JSON backups are rejected before the destination changes
     );
     const jsonError = await restoreFile(target.service, jsonPath).catch((error: unknown) => error);
     assert(jsonError instanceof ServiceError);
-    expect(jsonError.message).toContain("Beta 1 (1.0.0-rc.1) backups are not supported");
+    expect(jsonError.message).toContain("Beta 1 backups are not supported");
     const gzipPath = join(dir, "beta-1.json.gz");
     await fs.writeFile(gzipPath, gzipSync(await fs.readFile(jsonPath)));
     const gzipError = await restoreFile(target.service, gzipPath).catch((error: unknown) => error);
     assert(gzipError instanceof ServiceError);
-    expect(gzipError.message).toContain("Beta 1 (1.0.0-rc.1) backups are not supported");
+    expect(gzipError.message).toContain("Beta 1 backups are not supported");
     const after = await target.service.backupInfo(SYSTEM, {});
     expect(after.state).toStrictEqual(before.state);
     expect(after.tables).toStrictEqual(before.tables);

@@ -83,7 +83,7 @@ test("warnings are stored with the translation, not refused", async () => {
   expect([row.qa_errors, row.qa_warnings]).toStrictEqual([0, 1]);
 });
 
-test("the LLM never writes over a blue translation (LLM-4)", async () => {
+test("the LLM never writes over a blue translation", async () => {
   using instance = await project();
   write(instance, "common.json", "greeting", "de", "Servus, {{name}}!", {
     colour: "blue",
@@ -101,7 +101,7 @@ test("the LLM never writes over a blue translation (LLM-4)", async () => {
   expect(historyOf(instance, "greeting").length).toBe(1);
 });
 
-test("a write by the LLM follows LLM-4 even without the llm flag", async () => {
+test("a write by the LLM never replaces proofread text, even without the llm flag", async () => {
   using instance = await project();
   const saved = write(instance, "common.json", "title", "de", "Mein Spiel", {
     colour: "blue",
@@ -216,7 +216,7 @@ test("a deleted translation conflicts with a save based on it, with current null
   expect(error.current).toBe(null);
 });
 
-test("values with check errors are refused with qa_failed and details (QA-1)", async () => {
+test("values with check errors are refused with qa_failed and details", async () => {
   using instance = await project();
   const revision = getRevision(instance.sql);
   const error = await Promise.try(() =>
@@ -351,7 +351,7 @@ test("deleting makes the string red again and writes history", async () => {
   expect(again.status).toBe("unchanged");
 });
 
-test("outdated is computed by hash, and reverts when the English changes back (STR-4)", async () => {
+test("outdated is computed by hash, and reverts when the English changes back", async () => {
   using instance = await project();
   write(instance, "common.json", "title", "de", "Wegfahrer");
   const outdated = () => {

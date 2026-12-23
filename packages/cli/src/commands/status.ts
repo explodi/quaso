@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MIT
 /**
- * `quaso status` (design §5.10, S4.7, CLI-6): progress per language, as a table or JSON.
+ * `quaso status`: progress per language, as a table or JSON.
  * `--fail-on` exits with code 7 when a string of the config's languages is untranslated,
  * outdated or not yet proofread, so CI can hold a release back.
  */
 import { isValidLanguageTag, type StatusResult } from "@quaso/core";
-import { values } from "../args.ts";
-import { canonical } from "../config.ts";
+import { flag, values } from "../args.ts";
+import { canonical, hasInstance } from "../config.ts";
 import type { Command, Context } from "../context.ts";
 import { EXIT, usageError } from "../errors.ts";
+import { localStatus } from "../local.ts";
 import { count, type Output, table } from "../output.ts";
 
 export const FAIL_ON = ["untranslated", "outdated", "green"] as const;
@@ -25,10 +26,13 @@ export const status: Command = {
   name: "status",
   summary: "Show progress per language: untranslated, green, blue, outdated, pending, QA",
   description: [
-    "Shows, for every language of the instance, how many strings are untranslated, " +
-      "translated but not proofread (green), proofread (blue), outdated (made for older " +
-      "English), waiting for review (pending) and failing the quality checks (QA), and the " +
-      "translated and proofread share of the words.",
+    "Shows, for every language, how many strings are untranslated, translated but not " +
+      "proofread (green), proofread (blue), outdated (made for older source text), waiting for " +
+      "review (pending) and failing the quality checks (QA), and the translated and proofread " +
+      "share of the words. An outdated string is also green or blue.",
+    "Without an instance (no QUASO_HOSTNAME and no hostname in the config, or with --local), " +
+      "it counts the translation files and quaso.lock.json, and needs no key. Every translation " +
+      "is then green, because people proofread on an instance.",
     "--fail-on makes it exit with code 7 when a string of the config's languages (or of " +
       "--language) is in one of the given states. green means translated but not yet " +
       "proofread.",
@@ -49,8 +53,13 @@ export const status: Command = {
         "Exit with code 7 when a string is untranslated, outdated or green " +
         "(not proofread); repeatable, or a comma list",
     },
+    {
+      name: "local",
+      type: "boolean",
+      description: "Count the translation files, even when the config names an instance",
+    },
   ],
-  exitCodes: [0, 1, 2, 3, 4, 7],
+  exitCodes: [0, 1, 2, 3, 4, 5, 7],
   examples: [
     "quaso status",
     "quaso status --language de,fr",
@@ -66,9 +75,13 @@ export const status: Command = {
     }
     const requested = [...new Set(values(ctx.args, "language").map(canonical))];
     const failOn = values(ctx.args, "fail-on") as FailOn[];
-    const client = ctx.client(project);
+    const local = flag(ctx.args, "local") || !hasInstance(ctx.env, project);
+    const client = local ? null : ctx.client(project);
     // Every language, whatever --language says: one or several are handled the same way.
-    const status = await client.get<StatusResult>("/status");
+    const status =
+      client === null
+        ? await localStatus(ctx, project, await ctx.sources())
+        : await client.get<StatusResult>("/status");
 
     const available = new Set(status.languages.map((language) => language.tag));
     const configured = new Set(project.languages);
@@ -78,11 +91,14 @@ export const status: Command = {
       }
       // A config language the instance lacks is counted below (every string untranslated).
       if (!available.has(language) && !configured.has(language)) {
+        const has = [...available].join(", ") || "none";
         throw usageError(
-          `The instance has no language ${language}, and ${project.configName} doesn't list it.`,
+          local
+            ? `${project.configName} doesn't list the language ${language}.`
+            : `The instance has no language ${language}, and ${project.configName} doesn't list it.`,
           {
             code: "unknown_language",
-            hint: `The instance has ${[...available].join(", ") || "none"}.`,
+            hint: local ? `Its languages are ${has}.` : `The instance has ${has}.`,
           },
         );
       }
@@ -110,8 +126,8 @@ export const status: Command = {
     }
     const exitCode = hits.length > 0 ? EXIT.failOn : EXIT.ok;
     const json = {
-      server: client.baseUrl,
-      revision: status.revision,
+      ...(client === null ? { local: true } : { server: client.baseUrl }),
+      revision: local ? null : status.revision,
       sourceLanguage: status.sourceLanguage,
       languages: shown.map((language) => ({ ...language, inConfig: configured.has(language.tag) })),
       missing,

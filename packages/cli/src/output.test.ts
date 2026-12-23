@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { assert, expect, test } from "vitest";
+import { assert, expect, test, vi } from "vitest";
 import { SCHEMA_VERSION } from "@quaso/core";
 import { CliError } from "./errors.ts";
 import {
@@ -16,7 +16,7 @@ import {
 } from "./output.ts";
 import { captured } from "./test_helpers.ts";
 
-test("formatProblem uses the design's format, with local paths", () => {
+test("formatProblem names the place, then the problem", () => {
   expect(
     formatProblem({
       file: "src/locales/pl/common.json",
@@ -171,4 +171,24 @@ test("shellQuote quotes only when needed", () => {
   expect(commandLine(["quaso", "upload", "--rename", "a b=c"])).toStrictEqual(
     "quaso upload --rename 'a b=c'",
   );
+});
+
+test("progress replaces its line on a terminal, and ends before the next output", () => {
+  const { output, text } = captured({ tty: true, env: { NO_COLOR: "1" } });
+  output.progress("1 of 3");
+  output.progress("2 of 3");
+  output.info("Done.");
+  output.info("Bye.");
+  expect(text.stderr).toBe("\r\x1b[K1 of 3\r\x1b[K2 of 3\nDone.\nBye.\n");
+});
+
+test("progress is a line every ten seconds in a log", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  const { output, text } = captured();
+  output.progress("1 of 3");
+  vi.advanceTimersByTime(10_000);
+  output.progress("2 of 3");
+  output.progress("3 of 3");
+  vi.useRealTimers();
+  expect(text.stderr).toBe("2 of 3\n");
 });

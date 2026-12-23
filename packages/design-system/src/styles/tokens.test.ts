@@ -2,7 +2,7 @@
 import { assert, expect, test } from "vitest";
 import * as fs from "node:fs/promises";
 /**
- * The colours' accessibility (S7.9): theme.css is generated from tokens.ts, every text and
+ * The colours' accessibility: theme.css is generated from tokens.ts, every text and
  * background pair has WCAG AA contrast in both themes, and the three state colours stay
  * apart for people with the common red–green colour blindnesses.
  */

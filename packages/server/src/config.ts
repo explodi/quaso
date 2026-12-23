@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import * as fs from "node:fs/promises";
 /**
- * The server's settings (design §5.12). Every setting is an environment variable; an
+ * The server's settings. Every setting is an environment variable; an
  * optional `.env` file in the working directory fills in those that aren't set.
  * `loadConfig` checks them all at once and reports every problem together, so an operator
  * fixes their `.env` in one go.
@@ -19,18 +19,18 @@ export interface Config {
   port: number;
   /** Absolute. */
   dataDir: string;
-  /** The public address, without a trailing slash, such as `https://translate.yourgame.com`. */
+  /** The public address, without a trailing slash, such as `https://translate.example.com`. */
   publicUrl: string;
   domain: string | null;
-  /** Null with local storage when not set: the server generates one in the data folder. */
-  secretKey: string | null;
+  /** Null when not set: the server makes one and logs it until setup is done. */
   setupKey: string | null;
   github: { clientId: string; clientSecret: string } | null;
   discord: { clientId: string; clientSecret: string } | null;
   turnstile: { siteKey: string; secretKey: string } | null;
   /** Set by the Cloudflare container controller; storage uses fixed private hostnames. */
   cloudflare: boolean;
-  trustProxy: boolean;
+  /** The header the proxy in front puts the visitor's address in; null without a proxy. */
+  clientIpHeader: string | null;
   logLevel: LogLevel;
   /** The built website. Absolute. */
   webDir: string;
@@ -81,9 +81,9 @@ export function loadConfig(env: Env, options: ConfigOptions = {}): ConfigResult 
     read.origin("PUBLIC_URL") ?? (domain ? `https://${domain}` : `http://localhost:${port}`);
 
   const cloudflare = read.boolean("QUASO_CLOUDFLARE", false);
-  const secretKey = read.string("SECRET_KEY");
-  if (secretKey !== null && secretKey.length < 32) {
-    read.problem("SECRET_KEY", "must be at least 32 characters long (openssl rand -hex 32)");
+  const setupKey = read.string("SETUP_KEY");
+  if (setupKey !== null && setupKey.length < 16) {
+    read.problem("SETUP_KEY", "must be at least 16 characters long (openssl rand -hex 16)");
   }
 
   const config: Config = {
@@ -92,13 +92,12 @@ export function loadConfig(env: Env, options: ConfigOptions = {}): ConfigResult 
     dataDir: resolve(cwd, read.string("DATA_DIR") ?? (dev ? ".quaso" : "/data")),
     publicUrl,
     domain,
-    secretKey,
-    setupKey: read.string("SETUP_KEY"),
+    setupKey,
     github: read.pair("GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "clientId", "clientSecret"),
     discord: read.pair("DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "clientId", "clientSecret"),
     turnstile: read.pair("TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY", "siteKey", "secretKey"),
     cloudflare,
-    trustProxy: read.boolean("TRUST_PROXY", false),
+    clientIpHeader: read.clientIpHeader("TRUST_PROXY"),
     logLevel: read.oneOf("LOG_LEVEL", LOG_LEVELS) ?? "info",
     webDir: resolve(cwd, read.string("WEB_DIR") ?? options.webDir ?? defaultWebDir()),
     corsOrigins: read.origins("CORS_ORIGINS"),
@@ -160,6 +159,13 @@ class Reader {
     return fallback;
   }
 
+  /** On, for `X-Forwarded-For`, or the name of the proxy's own header, such as `Fly-Client-IP`. */
+  clientIpHeader(name: string): string | null {
+    const value = this.string(name);
+    if (value !== null && /^[a-z0-9]+(-[a-z0-9]+)+$/i.test(value)) return value;
+    return this.boolean(name, false) ? "X-Forwarded-For" : null;
+  }
+
   oneOf<const T extends string>(name: string, values: readonly T[]): T | null {
     const value = this.string(name);
     if (value === null) return null;
@@ -168,20 +174,20 @@ class Reader {
     return null;
   }
 
-  /** A host name, such as `translate.yourgame.com`, without a scheme or path. */
+  /** A host name, such as `translate.example.com`, without a scheme or path. */
   hostname(name: string): string | null {
     const value = this.string(name);
     if (value === null) return null;
     if (
       !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/i.test(value)
     ) {
-      this.problem(name, `must be a host name such as translate.yourgame.com, not "${value}"`);
+      this.problem(name, `must be a host name such as translate.example.com, not "${value}"`);
       return null;
     }
     return value.toLowerCase();
   }
 
-  /** An origin, such as `https://translate.yourgame.com`, without a path. */
+  /** An origin, such as `https://translate.example.com`, without a path. */
   origin(name: string): string | null {
     const value = this.string(name);
     return value === null ? null : this.checkOrigin(name, value);
@@ -229,7 +235,7 @@ class Reader {
     if (!url || (url.protocol !== "https:" && url.protocol !== "http:") || url.origin !== trimmed) {
       this.problem(
         name,
-        `must be an address such as https://translate.yourgame.com, without a path, not "${value}"`,
+        `must be an address such as https://translate.example.com, without a path, not "${value}"`,
       );
       return null;
     }

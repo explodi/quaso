@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- The picture beside a shared link to the site; site/social_card.ts takes it. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="../packages/design-system/src/styles.css" />
+    <style>
+      body {
+        position: relative;
+        width: 1200px;
+        height: 630px;
+        min-height: 0;
+        overflow: hidden;
+      }
+      .pixel-pattern {
+        position: absolute;
+        inset: 0 0 0 790px;
+      }
+      .cat {
+        position: absolute;
+        right: 64px;
+        bottom: 63px;
+        width: 424px;
+        image-rendering: pixelated;
+      }
+      .copy {
+        position: absolute;
+        inset: 52px auto 0 64px;
+      }
+      h1 {
+        margin: 40px 0 36px;
+        font-size: 96px;
+        line-height: 0.98;
+      }
+      .highlight {
+        padding: 0 0.08em;
+        background: var(--accent);
+        color: var(--accent-fg);
+      }
+      .tagline {
+        font-size: 28px;
+        color: var(--fg-muted);
+      }
+      #icon {
+        display: none;
+        place-items: center;
+        width: 180px;
+        height: 180px;
+        background: var(--mint-300);
+      }
+      #icon .quaso-mascot {
+        width: 160px;
+        height: 130px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="pixel-pattern pixel-pattern-mint"></div>
+    <img class="cat" src="public/art/traveller-cat.png" alt="" />
+    <div class="copy">
+      <span class="wordmark"><span class="quaso-mascot"></span>Quaso</span>
+      <h1>
+        Ship every<br />language <span class="highlight">today.</span><br />Proofread<br />tomorrow.
+      </h1>
+      <p class="tagline">Open-source translation for games</p>
+    </div>
+    <div id="icon"><span class="quaso-mascot"></span></div>
+  </body>
+</html>

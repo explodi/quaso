@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The Worker's cache (design §5.12, Caching): anonymous `GET` and `HEAD` requests are
+ * The Worker's cache: anonymous `GET` and `HEAD` requests are
  * answered from the Cache API when it has a fresh copy, so bots and visitors rarely wake
  * the container. The server's own `Cache-Control` headers decide:
  *

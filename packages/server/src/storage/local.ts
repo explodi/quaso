@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import * as fs from "node:fs/promises";
 /**
- * Local storage (design §3, §5.12): the data folder with the lock file, the SQLite database `quaso.sqlite`, snapshots in the store, and the
+ * Local storage: the data folder with the lock file, the SQLite database `quaso.sqlite`, snapshots in the store, and the
  * timers that wake the service up.
  */
 import type { DatabaseSync } from "node:sqlite";
@@ -71,7 +71,8 @@ export interface LocalStorage {
 export async function openLocalStorage(options: LocalStorageOptions): Promise<LocalStorage> {
   const { dataDir, log } = options;
   const now = options.now ?? Date.now;
-  await fs.mkdir(join(dataDir, "store"), { recursive: true });
+  // The database holds LLM keys and password hashes: no other user of the machine may read it.
+  await fs.mkdir(join(dataDir, "store"), { recursive: true, mode: 0o700 });
   const lock = await acquireLock(dataDir, options.lockTimeoutMs);
   try {
     // Temporary files a server that stopped abruptly left behind go.

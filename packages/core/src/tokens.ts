@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The tokenizer shared by the editor, the quality checks and the LLM prompts (design §5.2).
+ * The tokenizer shared by the editor, the quality checks and the LLM prompts.
  *
  * It finds interpolation placeholders (`{{count}}`, `{{name, uppercase}}`, `{{- html}}`, or
  * with the project's own prefix and suffix), placeholders in the syntax's extra delimiters

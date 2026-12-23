@@ -24,6 +24,8 @@ import {
 } from "../../server/src/http/headers.ts";
 import { publishedFiles } from "../../server/src/routes/files.ts";
 import { insecureLocal, SessionCookies } from "../../server/src/sessions.ts";
+import { INSTANCE_SECRETS } from "../../service/src/instance_secrets.ts";
+import { publicOrigin } from "./address.ts";
 import { handleD1 } from "./d1_handler.ts";
 import { handleR2 } from "./r2_handler.ts";
 
@@ -46,6 +48,7 @@ export async function servePublishedFile(
   const store = createR2Store({
     fetch: (input, init) => handleR2(new Request(input, init), env.BACKUPS),
   });
+  const publicUrl = publicOrigin(env, request.url);
   let cacheStatus = "bypass";
   let pending: { key: Request; bytes: Uint8Array } | undefined;
   const objectCache = hasCredentials(request)
@@ -58,7 +61,7 @@ export async function servePublishedFile(
     ...store,
     async read(key: string) {
       if (objectCache === null) return store.read(key);
-      const cacheKey = publishedObjectCacheKey(env.PUBLIC_URL, key);
+      const cacheKey = publishedObjectCacheKey(publicUrl, key);
       const cached = await objectCache.match(cacheKey).catch((error) => {
         log.warn("Couldn't read cached published bytes", { error });
         return undefined;
@@ -99,11 +102,6 @@ export async function servePublishedFile(
     ) => resolveSessionAsync(sql, actor, input.sessionId, Date.now()),
   };
   const auth = createAuthenticator(service);
-  const cookies = new SessionCookies({
-    service,
-    secretKey: env.SECRET_KEY,
-    secure: !insecureLocal(env.PUBLIC_URL),
-  });
   const url = new URL(request.url);
   const all = env as unknown as Record<string, unknown>;
   const origins =
@@ -120,6 +118,11 @@ export async function servePublishedFile(
     else if (!["GET", "HEAD"].includes(request.method))
       response = methodNotAllowedResponse(request.method, url.pathname, ["GET", "HEAD"]);
     else {
+      const cookies = new SessionCookies({
+        service,
+        secretKey: hasCredentials(request) ? await cookieKey(sql) : "",
+        secure: !insecureLocal(publicUrl),
+      });
       const session = await cookies.read(request, true);
       setCookie = session.setCookie;
       response = await publishedFiles(
@@ -144,7 +147,7 @@ export async function servePublishedFile(
   const headers = new Headers(response.headers);
   if (setCookie !== null) headers.set("Set-Cookie", setCookie);
   if (cors !== null) setCorsHeaders(headers, cors);
-  setSecurityHeaders(headers, { hsts: env.PUBLIC_URL.startsWith("https:") });
+  setSecurityHeaders(headers, { hsts: publicUrl.startsWith("https:") });
   setCacheHeaders(headers, {
     method: request.method,
     pathname: url.pathname,
@@ -157,6 +160,14 @@ export async function servePublishedFile(
     request,
     new Response(response.body, { status: response.status, headers }),
   );
+}
+
+/** The key the server made on its first start, so that both accept each other's cookies. */
+async function cookieKey(sql: ReturnType<typeof createD1Sql>): Promise<string> {
+  const [rows] = await sql.read([INSTANCE_SECRETS]);
+  const key = rows.find((row) => row.name === "instance_key")?.value;
+  // Before the server's first start nobody has a valid cookie, so no signature may match.
+  return key === undefined ? crypto.randomUUID() : String(key);
 }
 
 function decodePath(value: string): string {

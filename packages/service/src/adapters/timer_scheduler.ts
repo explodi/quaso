@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The `Scheduler` port on timers (local storage, design §5.6). The service stores the next
+ * The `Scheduler` port on timers (local storage). The service stores the next
  * wake-up in the database itself (`wakeups.ts`), so after a restart `service.start()`
  * re-arms it. A failed wake-up is tried again, as Durable Objects retry their alarms.
  */

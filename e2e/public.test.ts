@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { assert, expect, test } from "vitest";
 /**
- * The public website in a browser (S7.10): acceptance tests 2 and 11, and every page free
+ * The public website in a browser: what a visitor can read, and every page free
  * of console errors and Content Security Policy violations under the server's real headers.
  */
 import type { Page } from "puppeteer";
@@ -68,7 +68,7 @@ function waitForList(page: Page, total: number) {
 }
 
 browserTest(
-  "acceptance test 2: after an upload, the dashboard shows every language and the editor every string, red",
+  "after an upload, the dashboard shows every language and the editor every string, red",
   {},
   async ({ server, browser }) => {
     const upload = await uploadDemo(server);
@@ -129,7 +129,7 @@ browserTest(
 );
 
 browserTest(
-  "acceptance test 11: without an account, anyone browses every language and string, and changes nothing",
+  "without an account, anyone browses every language and string, and changes nothing",
   { seed: true },
   async ({ server, browser }) => {
     const project = await getProject(server);

@@ -1,0 +1,125 @@
+{
+  "common.json": {
+    "edition": "THE LITTLE ADVENTURES",
+    "eyebrow": "AN ADVENTURE TO SAVOUR",
+    "tagline": "One cat. One croissant. One very buttery mission.",
+    "language": "Game language",
+    "soundOn": "Turn on the little sounds",
+    "soundOff": "Turn off the little sounds",
+    "seal": {
+      "line1": "MADE WITH",
+      "line2": "100%",
+      "line3": "PURE BUTTER"
+    },
+    "controls": {
+      "move": "move",
+      "space": "space",
+      "dash": "dash / dodge",
+      "click": "or click where you want to go"
+    },
+    "footer": "A little game made with love and plenty of butter.",
+    "translation": {
+      "title": "Does this little game speak your language?",
+      "body": "Quaso Quest is also a translation playground. French and Spanish are ready; English and German are waiting for your words.",
+      "workflow": "Upload the text to your Quaso instance, translate it, then download it and reload the game.",
+      "fallback": "Untranslated text appears in French. Give it some new words!",
+      "readme": "Open the translation guide ↗"
+    }
+  },
+  "game.json": {
+    "chapter": "CHAPTER 01 · SNACK TIME",
+    "place": "The butter meadow",
+    "world": "The meadow. Move Quaso with the arrows, ZQSD, WASD, or click in the grass. Space to dash, Escape to pause.",
+    "welcome": {
+      "kicker": "LITTLE CAT, BIG APPETITE",
+      "title": "Snack time won't wait!",
+      "body": "Collect {total} pats of butter and meet Biscotte in {seconds} seconds. Watch out for the bees: you have three lives!",
+      "start": "Let's go!",
+      "note": "The ultimate challenge: {gold} points, no stings.",
+      "rule": "Dash to dodge. Collect butter within 2 seconds to build your combo up to ×5."
+    },
+    "quest": {
+      "label": "TODAY'S MISSION",
+      "collect": "Butter for Biscotte!",
+      "return": "Go back to Biscotte at the picnic!",
+      "done": "Happiness is made of butter.",
+      "progress": "{current} / {total}",
+      "retry": "Butter deserves a second chance.",
+      "butter": "{count, plural, =0 {No pats of butter. Yet!} one {# pat of butter in your pocket.} other {# pats of butter in your pocket.}}"
+    },
+    "score": "{score} points",
+    "best": "Best: {score}",
+    "dash": "Butter dash",
+    "dashReady": "Dodge ready: bees cannot sting you while you dash.",
+    "dashWait": "Recharging the butter…",
+    "pet": "Pet Quaso",
+    "dog": "Talk to Monsieur Biscotte",
+    "meows": [
+      "Meow-so!",
+      "Pure butter purrs.",
+      "I am a companion pastry.",
+      "Do not dip in coffee."
+    ],
+    "biscotte": {
+      "waiting": "I've got the bread. Have you got the butter?",
+      "almost": "{count} more! I'll watch the toast.",
+      "ready": "{gender, select, female {Over here, Madam Mayor!} male {Over here, Mister Mayor!} other {Over here, Quaso! Snack time is waiting!}}",
+      "thanks": "{gender, select, female {Thank you, Madam Mayor! You saved snack time.} male {Thank you, Mister Mayor! You saved snack time.} other {Thank you, Quaso! You saved snack time.}}"
+    },
+    "combo": "Pure butter ×{count}!",
+    "pickup": "+{points}",
+    "return": "Your pocket is full! Back to the picnic!",
+    "pause": {
+      "button": "Take a break",
+      "title": "Toast break.",
+      "body": "Even croissants need a breather.",
+      "resume": "Back to it!"
+    },
+    "time": {
+      "label": "TIME",
+      "remaining": "{count} s"
+    },
+    "chain": "COMBO ×{count} / {max}",
+    "hit": "Ouch! The croissant strikes back. Dash to dodge!",
+    "lives": "{count, plural, =0 {No lives left} one {# life left} other {# lives left}}",
+    "character": {
+      "title": "Choose your Quaso",
+      "female": "Quaso · she",
+      "male": "Quaso · he",
+      "other": "Cosmic Quaso · neutral",
+      "note": "Looks and pronouns are separate choices. Every Quaso has a place at the picnic.",
+      "pronouns": "How should we talk about Quaso?",
+      "pronounsFemale": "She / her",
+      "pronounsMale": "He / him",
+      "pronounsOther": "They / them",
+      "confirm": "Continue →",
+      "change": "Change Quaso"
+    },
+    "newspaper": {
+      "title": "The Snack Time Gazette",
+      "ready": "{gender, select, female {The mayor of the picnic is ready for her first mission: butter for everyone!} male {The mayor of the picnic is ready for his first mission: butter for everyone!} other {The mayor of the picnic is ready for their first mission: butter for everyone!}}",
+      "inspect": "Show the ICU message",
+      "playing": "{gender, select, female {{count, plural, =0 {The mayor is still looking for her first pat of butter. She keeps smiling.} one {The mayor has picked up # pat of butter. She keeps going.} other {The mayor has picked up # pats of butter. She keeps going.}}} male {{count, plural, =0 {The mayor is still looking for his first pat of butter. He keeps smiling.} one {The mayor has picked up # pat of butter. He keeps going.} other {The mayor has picked up # pats of butter. He keeps going.}}} other {{count, plural, =0 {The mayor is still looking for their first pat of butter. They keep smiling.} one {The mayor has picked up # pat of butter. They keep going.} other {The mayor has picked up # pats of butter. They keep going.}}}}",
+      "won": "{gender, select, female {{count, plural, one {The mayor delivered # pat of butter. Biscotte is delighted: she saved snack time!} other {The mayor delivered # pats of butter. Biscotte is delighted: she saved snack time!}}} male {{count, plural, one {The mayor delivered # pat of butter. Biscotte is delighted: he saved snack time!} other {The mayor delivered # pats of butter. Biscotte is delighted: he saved snack time!}}} other {{count, plural, one {The mayor delivered # pat of butter. Biscotte is delighted: they saved snack time!} other {The mayor delivered # pats of butter. Biscotte is delighted: they saved snack time!}}}}",
+      "lost": "{gender, select, female {{count, plural, =0 {The mayor comes home without butter. She is already planning the next round.} one {The mayor comes home with # pat of butter. She is already planning the next round.} other {The mayor comes home with # pats of butter. She is already planning the next round.}}} male {{count, plural, =0 {The mayor comes home without butter. He is already planning the next round.} one {The mayor comes home with # pat of butter. He is already planning the next round.} other {The mayor comes home with # pats of butter. He is already planning the next round.}}} other {{count, plural, =0 {The mayor comes home without butter. They are already planning the next round.} one {The mayor comes home with # pat of butter. They are already planning the next round.} other {The mayor comes home with # pats of butter. They are already planning the next round.}}}}",
+      "explanation": "gender chooses a complete sentence; count chooses the plural. In Quaso, each language can reword the sentences and avoid gendered grammar."
+    },
+    "win": {
+      "result": "{score} points · {seconds} seconds · 100% pure butter",
+      "rank1": "{gender, select, female {Toast apprentice!} male {Toast apprentice!} other {Toast apprentice!}}",
+      "rank2": "Croissant ace!",
+      "rank3": "Butter legend!",
+      "tip1": "Snack time is saved! Collect butter without stopping to raise your combo.",
+      "tip2": "That's crisp! Aim for {gold} points with no stings to win gold.",
+      "tip3": "{gender, select, female {Fast, flawless, irresistibly buttery. Biscotte is giving you the keys to the bakery.} male {Fast, flawless, irresistibly buttery. Biscotte is giving you the keys to the bakery.} other {Fast, flawless, irresistibly buttery. Biscotte is giving you the keys to the bakery.}}",
+      "bonus": "Including a {points}-point time bonus."
+    },
+    "lose": {
+      "kicker": "IT SMELLS LIKE TOAST",
+      "title": "Don't panic, just pastry.",
+      "time": "The tea is cold! Biscotte will let you try snack time again.",
+      "hearts": "The bees won this round. They like butter too.",
+      "tip": "Watch their rounds, keep a dash in reserve and aim for the next pat."
+    }
+  }
+}

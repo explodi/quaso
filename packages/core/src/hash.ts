@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Synchronous SHA-256, so that the service can hash inside a synchronous transaction, and
- * canonical hashes of values (design §5.3: a translation remembers the hash of the English
+ * canonical hashes of values (a translation remembers the hash of the English
  * it was made for).
  */
 import { PLURAL_CATEGORIES, type PluralForms, type TextValue } from "./types.ts";

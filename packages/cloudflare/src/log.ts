@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Logs for Workers Logs (design §8, Observability): one JSON object per message,
+ * Logs for Workers Logs (Observability): one JSON object per message,
  * `{"level","msg",...fields}`, which Workers Logs indexes field by field. Errors become
  * `{ name, message, stack }`.
  */

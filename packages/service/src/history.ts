@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * A string's history (STR-5) and the project's activity (uploads, imports, jobs, reviews
+ * A string's history and the project's activity (uploads, imports, jobs, reviews
  * and renames), newest first.
  */
 import {

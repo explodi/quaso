@@ -54,7 +54,7 @@ test("upload notices new local translations and prints an import command without
         "1 new string already has translations in repository files (de).",
       );
       expect(run.stdout).toContain(
-        "Import them: quaso import --as blue --language de --file common.json",
+        "Import them: quaso import --as green --language de --file common.json",
       );
       expect(fetch.requests.length).toBe(1);
     },
@@ -80,7 +80,7 @@ test("upload warns that local translations of changed strings translate the prev
       );
       expect(run.stdout).toContain("Those translate the old source text, so they weren't imported");
       expect(run.stdout).toContain(
-        "If you updated them along with the source, import them: quaso import --as blue --language de --language fr --file common.json",
+        "If you updated them along with the source, import them: quaso import --as green --language de --language fr --file common.json",
       );
       expect(run.stdout.includes("Import them:")).toBe(false);
     },
@@ -237,7 +237,7 @@ test("parseRename: a JSON string for a key with = in it", () => {
   }
 });
 
-// Regression (CLI-5): a committed link sent a file from outside the project as English.
+// Regression: a committed link sent a file from outside the project as English.
 test("upload refuses to read a source file through a link that leads outside", async () => {
   if (process.platform === "win32") return;
   await withProject({ "secret/creds.json": '{ "token": "SECRET-123" }' }, async (outside) => {

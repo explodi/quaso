@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { assert, expect, test } from "vitest";
 /**
- * The job runner (S5.1, S5.4, S5.8): priorities, the concurrency limit, retries with the
- * reasons, failures, pauses, the budget, restarts, and acceptance tests 3 and 9.
+ * The job runner: priorities, the concurrency limit, retries with the
+ * reasons, failures, pauses, the budget, and restarts.
  */
 import { openNodeSqlite } from "../adapters/node_sqlite.ts";
 import { TimerScheduler } from "../adapters/timer_scheduler.ts";
@@ -138,7 +138,7 @@ test("runner: a new service on the same database finishes the job (a restart)", 
   }
 });
 
-test("checks and retries: the reason goes into the retry, which passes (acceptance test 9)", async () => {
+test("checks and retries: the reason goes into the retry, which passes", async () => {
   const provider = scriptedProvider((request, index) => {
     if (index > 0) return undefined;
     const coins = request.batch!.strings.find((s) => s.kind === "plural")!;
@@ -559,7 +559,7 @@ test("the fake translator's plural zero forms pass the checks, Latvian's native 
   expect(await zero("de")).toBe("[Ñö çöíñś]");
 });
 
-test("acceptance test 3: one new string is green in 10 languages well within a minute", async () => {
+test("one new string is green in 10 languages well within a minute", async () => {
   const languages = ["de", "fr", "it", "es", "pt", "pl", "tr", "ja", "ko", "zh-Hans"];
   const database = openNodeSqlite(":memory:");
   let service: ReturnType<typeof createService> | null = null;

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
- * The contract of the `SyncSql` port (design §3, §8 Testing), as test cases that run against
+ * The contract of the `SyncSql` port, as test cases that run against
  * every implementation: `node:sqlite` here (`sql.test.ts`), and Durable Object SQLite in
- * `workerd` (Sprint 3). They use only the `SyncSql` interface and plain assertions, so this
+ * `workerd`. They use only the `SyncSql` interface and plain assertions, so this
  * file runs anywhere.
  */
 import { type SyncSql, SQL_MAX_PARAMS } from "../ports.ts";

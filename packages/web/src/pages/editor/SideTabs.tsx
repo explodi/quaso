@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { QualityCheckButton } from "../../components/QualityChecks.tsx";
 /**
- * The translation panel's tabs (S7.7): the history (who changed what, when, before and after,
- * with colour changes; STR-5), the suggestions (approve or reject for managers, withdraw for
+ * The translation panel's tabs: the history (who changed what, when, before and after,
+ * with colour changes), the suggestions (approve or reject for managers, withdraw for
  * their author) and the same string in the other languages.
  */
 import {
@@ -300,10 +300,7 @@ function Suggestions({
   if (detail.suggestions.length === 0) {
     return (
       <EmptyState title="No suggestions">
-        <p>
-          Suggestions from contributors, and LLM proposals for proofread strings, wait here for
-          review.
-        </p>
+        <p>Suggestions from contributors wait here for review.</p>
       </EmptyState>
     );
   }

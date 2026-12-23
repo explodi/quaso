@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /**
- * What administrators change on the Settings page (S8.4, S8.5): the project's settings,
+ * What administrators change on the Settings page: the project's settings,
  * the languages, the files' context for the LLM, and the strings' descriptions and limits.
  * Each change runs in the caller's transaction, raises the revision and, where the checks
- * depend on it, runs them again on the translations it affects (design §5.7). Changes are
+ * depend on it, runs them again on the translations it affects. Changes are
  * logged with who made them; the Activity page shows uploads, jobs, reviews, imports and
- * renames only (design §6), so they aren't activity rows.
+ * renames only, so they aren't activity rows.
  */
 import {
   type AddLanguageResult,
@@ -165,7 +165,7 @@ function checkModelName(path: string, name: string): void {
 }
 
 /**
- * Checks a prompt template (design §5.6): it must send the strings (`%strings%`), and use
+ * Checks a prompt template: it must send the strings (`%strings%`), and use
  * only the placeholders the service fills in.
  */
 export function checkPromptTemplate(template: string): void {

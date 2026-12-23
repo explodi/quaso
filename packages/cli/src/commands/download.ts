@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * `quaso download` (design §5.5, §5.10, S4.6): asks for every language's rendered files,
+ * `quaso download`: asks for every language's rendered files,
  * maps each back to a local path with the config (never with a path from the server), and
  * writes only the files whose bytes differ. It refuses to write a source file, the source
  * language or anything outside the project folder, and checks every path before it writes
@@ -208,7 +208,7 @@ export const download: Command = {
     const byPath = new Map<string, DownloadedFile>();
     for (const file of exported.files) {
       // Only what was asked for, and paths from the config and the tag asked for: never
-      // a language or a path the server made up (CLI-5).
+      // a language or a path the server made up.
       const language = languages.find((tag) => tag === canonical(file.language));
       if (language === undefined || (askFiles && !wanted.includes(file.path))) {
         throw new CliError(
@@ -436,7 +436,7 @@ function renderDownload(out: Output, result: DownloadResult): void {
     out.print(`  ${yellow("local edit".padEnd(12))} ${edit.language}  ${edit.file} › ${edit.key}`);
   if (result.localEdits.length > 0)
     out.warn(
-      "Files with local edits were kept. Import them with quaso import --as blue, or pass --overwrite-local after reviewing the changes.",
+      "Files with local edits were kept. Import them with quaso import --as green (--as blue marks them proofread), or pass --overwrite-local after reviewing the changes.",
     );
   const nothingChanged =
     result.written.length === 0 &&

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Themes (design §5.9): the system's setting by default, or light or dark, remembered in
+ * Themes: the system's setting by default, or light or dark, remembered in
  * this browser. The choice is the `data-theme` attribute on `<html>`, which the colours in
  * `styles/theme.css` follow; without it, they follow `prefers-color-scheme`.
  */

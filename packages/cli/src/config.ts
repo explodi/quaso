@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Connecting and the config file (design §5.10, CLI-2, S4.2): `quaso.config.json` in the
+ * Connecting and the config file: `quaso.config.json` in the
  * current folder or the nearest parent, checked with the core schema and a few rules of
  * our own; `QUASO_HOSTNAME` (which wins over `hostname` in the config, and is required with
  * a key) and `QUASO_API_KEY` (only ever from the environment).
@@ -243,7 +243,7 @@ export function parseConfig(
 }
 
 /**
- * Translation patterns that write into a source glob (CLI-5), such as `locales/{lang}/{path}`
+ * Translation patterns that write into a source glob, such as `locales/{lang}/{path}`
  * with the source `locales/**\/*.json`: the next upload would send the translations as
  * source files. Tried with a file each source glob matches, in each of the config's
  * languages; `download` checks every real path again before writing.
@@ -316,7 +316,7 @@ export function serverUrl(env: Env, project?: Project | null): string {
       {
         code: "missing_hostname",
         hint:
-          "Set QUASO_HOSTNAME to your instance, such as translate.yourgame.com: the key only " +
+          "Set QUASO_HOSTNAME to your instance, such as translate.example.com: the key only " +
           "goes to a server you chose, not to one the repository names.",
       },
     );
@@ -325,8 +325,8 @@ export function serverUrl(env: Env, project?: Project | null): string {
   throw usageError("Which Quaso instance? QUASO_HOSTNAME isn't set.", {
     code: "missing_hostname",
     hint:
-      "Set QUASO_HOSTNAME to the instance's hostname, such as translate.yourgame.com. " +
-      "Only quaso translate works without an instance.",
+      "Set QUASO_HOSTNAME to the instance's hostname, such as translate.example.com. " +
+      "Without an instance, use quaso translate and quaso status.",
   });
 }
 
@@ -389,7 +389,8 @@ export function apiKey(env: Env): string {
     code: "missing_key",
     hint:
       "Set QUASO_API_KEY to an API key of the instance: the upload scope for upload and " +
-      "import, read for download and status. An administrator creates keys.",
+      "import, read for download and status. An administrator creates keys. To run quaso " +
+      "translate or quaso status without the instance, pass --local.",
   });
 }
 

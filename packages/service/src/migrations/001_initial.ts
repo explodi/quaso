@@ -50,7 +50,7 @@ CREATE TABLE files (
 ) STRICT;
 
 -- Every English entry, translatable or not, so downloads can rebuild the structure.
--- Identity is (file, key), never the text (STR-3).
+-- Identity is (file, key), never the text.
 CREATE TABLE strings (
   id INTEGER PRIMARY KEY,
   file_id INTEGER NOT NULL REFERENCES files (id),
@@ -91,7 +91,7 @@ CREATE TABLE translations (
   -- canonicalValue() JSON: a string, or forms by category
   value TEXT NOT NULL,
   colour TEXT NOT NULL CHECK (colour IN ('green', 'blue')),
-  -- The hash of the English it was made for; outdated when it differs (STR-4)
+  -- The hash of the English it was made for; outdated when it differs
   source_hash TEXT NOT NULL,
   author_type TEXT NOT NULL CHECK (author_type IN ('user', 'llm', 'import', 'token', 'system')),
   author_id INTEGER,
@@ -109,8 +109,8 @@ CREATE TABLE translations (
 ) STRICT;
 CREATE INDEX translations_language ON translations (language, colour);
 
--- Changes waiting for review (STR-2), and the LLM's proposals for outdated blue
--- translations (design §5.4). Downloads never read it.
+-- Changes waiting for review, and the LLM's proposals for outdated blue
+-- translations. Downloads never read it.
 CREATE TABLE suggestions (
   id INTEGER PRIMARY KEY,
   string_id INTEGER NOT NULL REFERENCES strings (id),
@@ -134,7 +134,7 @@ CREATE INDEX suggestions_status ON suggestions (status, language, string_id);
 CREATE INDEX suggestions_string ON suggestions (string_id, language, status);
 CREATE INDEX suggestions_author ON suggestions (author_id, status);
 
--- Append-only, written in the same transaction as the change (STR-5).
+-- Append-only, written in the same transaction as the change.
 CREATE TABLE history (
   id INTEGER PRIMARY KEY,
   string_id INTEGER NOT NULL,
@@ -182,7 +182,7 @@ CREATE TABLE activity (
   created_at INTEGER NOT NULL
 ) STRICT;
 
--- OPS-3: random keys starting with qso_, stored as SHA-256 hashes.
+-- Random keys starting with qso_, stored as SHA-256 hashes.
 CREATE TABLE api_tokens (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL,
@@ -195,7 +195,7 @@ CREATE TABLE api_tokens (
   revoked_at INTEGER
 ) STRICT;
 
--- People. A stub until Sprint 6 adds sign-in.
+-- People.
 CREATE TABLE users (
   id INTEGER PRIMARY KEY,
   email TEXT UNIQUE,
@@ -203,7 +203,7 @@ CREATE TABLE users (
   avatar_url TEXT,
   role TEXT NOT NULL DEFAULT 'none'
     CHECK (role IN ('none', 'contributor', 'manager', 'administrator')),
-  -- JSON array of language tags the role is limited to (ROLE-3), or NULL for all
+  -- JSON array of language tags the role is limited to, or NULL for all
   languages TEXT,
   created_at INTEGER NOT NULL,
   deleted_at INTEGER,
@@ -215,7 +215,7 @@ CREATE TABLE users (
   volunteer_requested_at INTEGER,
   last_seen_at INTEGER
 ) STRICT;
--- LLM jobs (design §5.6). The work of a job is declarative: the alarm works out what is
+-- LLM jobs. The work of a job is declarative: the alarm works out what is
 -- left from its scope each time, minus the pairs in job_items.
 CREATE TABLE jobs (
   id INTEGER PRIMARY KEY,
@@ -262,7 +262,7 @@ CREATE TABLE job_items (
   PRIMARY KEY (job_id, string_id, language)
 ) STRICT;
 
--- Every request to the provider, for the usage page and the budget (LLM-7).
+-- Every request to the provider, for the usage page and the budget.
 CREATE TABLE llm_requests (
   id INTEGER PRIMARY KEY,
   job_id INTEGER,
@@ -298,7 +298,7 @@ CREATE TABLE llm_failures (
 CREATE INDEX users_role ON users (role, deleted_at);
 CREATE INDEX users_volunteer ON users (volunteer_status);
 
--- GitHub and Discord accounts linked to a user (S6.4).
+-- GitHub and Discord accounts linked to a user.
 CREATE TABLE identities (
   id INTEGER PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users (id),
@@ -313,7 +313,7 @@ CREATE TABLE identities (
 ) STRICT;
 CREATE INDEX identities_user ON identities (user_id);
 
--- Sessions (S6.2): the SHA-256 of a random 256-bit ID, never the ID itself.
+-- Sessions: the SHA-256 of a random 256-bit ID, never the ID itself.
 CREATE TABLE sessions (
   id_hash TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users (id),
@@ -325,7 +325,7 @@ CREATE TABLE sessions (
 CREATE INDEX sessions_user ON sessions (user_id);
 CREATE INDEX sessions_expires ON sessions (expires_at);
 
--- Single-use links sent by email, or created by administrators (S6.4): hashed.
+-- Single-use links sent by email, or created by administrators: hashed.
 CREATE TABLE email_tokens (
   token_hash TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users (id),
@@ -339,7 +339,7 @@ CREATE TABLE email_tokens (
 CREATE INDEX email_tokens_user ON email_tokens (user_id);
 CREATE INDEX email_tokens_expires ON email_tokens (expires_at);
 
--- Invite links (ROLE-1): single use, expiring, hashed.
+-- Invite links: single use, expiring, hashed.
 CREATE TABLE invites (
   id INTEGER PRIMARY KEY,
   token_hash TEXT NOT NULL UNIQUE,

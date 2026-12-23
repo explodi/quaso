@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * LLM translation in the service (design §5.6, Sprint 5): the job methods of `ServiceApi`,
+ * LLM translation in the service: the job methods of `ServiceApi`,
  * the alarm that runs jobs, re-arming it at start-up, and the automatic job of an upload.
  * `service.ts` wires it in.
  */

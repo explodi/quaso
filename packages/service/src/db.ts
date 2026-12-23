@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Small helpers for the service's SQL (design §5.3): chunks for bulk writes, the `meta`
+ * Small helpers for the service's SQL: chunks for bulk writes, the `meta`
  * table, the project revision, search text and JSON columns.
  */
 import { type SyncSql, SQL_MAX_PARAMS, type SqlValue } from "./ports.ts";

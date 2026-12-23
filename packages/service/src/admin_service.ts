@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * The administrators' methods of the service (S8.4, S8.5, S8.9, S9.1, S9.2, S9.10,
- * S10.1): settings, languages, files, strings and renames, backups and restore, and the
+ * The administrators' methods of the service:
+ * settings, languages, files, strings and renames, backups and restore, and the
  * admin page. `createService` adds them to the service; each checks the actor, the
  * permission and the input like every other method.
  */

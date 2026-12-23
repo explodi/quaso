@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Who is calling (design §4, §8): the server authenticates API keys, and people by their
+ * Who is calling: the server authenticates API keys, and people by their
  * session cookie (`sessions.ts`), then passes the actor to the service, which decides what
  * it may do. An API key wins over a cookie.
  */

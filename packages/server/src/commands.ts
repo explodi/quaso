@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import * as fs from "node:fs/promises";
 /**
- * The server's commands (design §5.12, §5.13): `serve`, `healthcheck` for Docker's
+ * The server's commands: `serve`, `healthcheck` for Docker's
  * `HEALTHCHECK`, `version`, `token create` for operators, and `seed-dev` for
  * `npm run dev`. Each returns its exit code. The Cloudflare container runs the service
  * on private D1/R2 storage; other deployments use the local data folder.
@@ -15,7 +15,8 @@ import { demoDir, seedDemo } from "./dev_seed.ts";
 import { startLocalService } from "./local_service.ts";
 import { startCloudflareService } from "./cloudflare_service.ts";
 import { createLogger } from "./log.ts";
-import { configureSetupKey } from "./setup_key.ts";
+import { prepareSetup } from "./setup_key.ts";
+import { isLocalHost } from "./http/host.ts";
 import { serve as listen, type Server } from "./http/serve.ts";
 import { InFlight, stopServer } from "./shutdown.ts";
 import { restoreFile, storedBackupSnapshot } from "./storage/backup_files.ts";
@@ -134,7 +135,7 @@ async function serve(config: Config): Promise<number> {
   const storage = await openStorage(config, log, { backups: true, llm: true });
   if (!storage) return 1;
   try {
-    await configureSetupKey(storage.service, config, log);
+    await prepareSetup(storage.service, config, storage.secretKey, log);
   } catch (error) {
     storage.close();
     throw error;
@@ -152,7 +153,9 @@ async function serve(config: Config): Promise<number> {
   );
   let server: Server;
   try {
-    server = await listen({ port: config.port }, app);
+    // Development signs anyone in as administrator: only this computer may connect.
+    const hostname = config.dev ? "127.0.0.1" : undefined;
+    server = await listen({ port: config.port, hostname }, app);
   } catch (error) {
     storage.close();
     if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE") throw error;
@@ -165,6 +168,10 @@ async function serve(config: Config): Promise<number> {
     version: VERSION,
     dev: config.dev || undefined,
   });
+  const publicUrl = new URL(config.publicUrl);
+  if (publicUrl.protocol === "http:" && !isLocalHost(publicUrl.host)) {
+    log.warn("PUBLIC_URL isn't https: passwords and sessions travel unencrypted.");
+  }
 
   const stopped = Promise.withResolvers<void>();
   let stopping = false;
@@ -206,8 +213,8 @@ interface OpenStorage {
     tempDir: string;
     store?: Store;
   };
-  /** `SECRET_KEY`, or the key local storage generated: it signs the session cookies. */
-  secretKey?: string;
+  /** The instance's own key, kept in its database: it signs the session cookies. */
+  secretKey: string;
 }
 
 /**
@@ -257,10 +264,25 @@ async function openOrExplain(
   try {
     return await startLocalService(config, log, options);
   } catch (error) {
-    if (!(error instanceof LockBusyError)) throw error;
-    console.error(options.hint ? `${error.message} ${options.hint}` : error.message);
-    return null;
+    if (error instanceof LockBusyError) {
+      console.error(options.hint ? `${error.message} ${options.hint}` : error.message);
+      return null;
+    }
+    if (isUnwritable(error)) {
+      console.error(
+        `Quaso can't write to ${config.dataDir}. Give user ${process.getuid?.()} write access ` +
+          "to that folder or volume, or set DATA_DIR to another one.",
+      );
+      return null;
+    }
+    throw error;
   }
+}
+
+/** The data folder belongs to another user, or its disk is mounted read-only. */
+function isUnwritable(error: unknown): boolean {
+  const { code, message } = error as NodeJS.ErrnoException;
+  return code === "EACCES" || code === "EROFS" || message === "unable to open database file";
 }
 
 /** Exit code 0 when `/healthz` on PORT answers `{ ok: true }`. */

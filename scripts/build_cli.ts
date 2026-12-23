@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
-import * as fs from "node:fs/promises";
 /**
- * `npm run build:cli` (design §5.10, S4.1, S4.10): bundles the CLI with rolldown into one
- * JavaScript file for npm, `packages/cli/dist/quaso.mjs`, that runs on Node ≥ 22, and
- * writes the npm package around it (`package.json`, `README.md`, `LICENSE`).
+ * `npm run build:cli`: bundles the CLI with rolldown into one JavaScript file for npm,
+ * `packages/cli/dist/quaso.mjs`, that runs on Node.js 22.13 or later, and writes the npm
+ * package around it (`package.json`, `README.md`, `LICENSE`).
  *
  * The build fails if the bundle could start a process (`child_process`, `spawn(`) or
  * imports anything but `node:` built-ins. The package's version is
  * the repository's, from the root package.json.
  */
+import * as fs from "node:fs/promises";
 import { fileURLToPath as fromFileUrl } from "node:url";
 import { dirname, join } from "node:path";
 import { createRequire } from "node:module";
@@ -20,7 +20,7 @@ const ENTRY = join(CLI, "main.ts");
 const DIST = join(CLI, "dist");
 const BUNDLE = "quaso.mjs";
 
-/** What the bundle must never contain (CLI-5): code that starts processes. */
+/** What the bundle must never contain: code that starts processes. */
 export const FORBIDDEN = ["child_process", "spawn("];
 
 /** The first lines of the bundle: the shebang for npm's `bin`, then the licence. */
@@ -45,33 +45,56 @@ export function checkBundle(code: string): string[] {
   return problems;
 }
 
-/** The npm package's `package.json`; `name` is the one in packages/cli/package.json. */
+/**
+ * The npm package's `package.json`; `name` is the one in packages/cli/package.json. The
+ * repository (`owner/name`) and the homepage come from the build, so a fork publishes its own.
+ */
 export function packageJson(
   name: string,
   version: string,
-  repository?: string,
+  links: { repository?: string; homepage?: string } = {},
 ): Record<string, unknown> {
-  const pkg: Record<string, unknown> = {
+  const { repository, homepage } = links;
+  return {
     name,
     version,
     description:
-      "The command line of Quaso, localization for i18next JSON files: " +
-      "upload, download, status and import, from a laptop, from CI and for AI agents",
+      "Translate your game from the command line: i18next JSON, ICU MessageFormat and " +
+      "Markdown, with your own Gemini or Claude key, or with a Quaso server for your team",
     license: "MIT",
     type: "module",
     bin: { quaso: BUNDLE },
     files: [BUNDLE, "README.md", "LICENSE"],
-    engines: { node: ">=22" },
-    keywords: ["i18next", "localization", "translation", "i18n", "cli", "quaso"],
+    // The first Node.js 22 that has node:sqlite without a flag.
+    engines: { node: ">=22.13" },
+    keywords: [
+      "i18n",
+      "l10n",
+      "localization",
+      "translation",
+      "i18next",
+      "icu",
+      "messageformat",
+      "game",
+      "gamedev",
+      "cli",
+      "llm",
+      "gemini",
+      "claude",
+      "quaso",
+    ],
+    ...(homepage ? { homepage } : {}),
+    ...(repository
+      ? {
+          repository: {
+            type: "git",
+            url: `git+https://github.com/${repository}.git`,
+            directory: "packages/cli",
+          },
+          bugs: { url: `https://github.com/${repository}/issues` },
+        }
+      : {}),
   };
-  if (repository) {
-    pkg.repository = {
-      type: "git",
-      url: `git+https://github.com/${repository}.git`,
-      directory: "packages/cli",
-    };
-  }
-  return pkg;
 }
 
 /**
@@ -112,14 +135,17 @@ if (import.meta.main) {
   const output = join(DIST, BUNDLE);
   const problems = await bundleCli(output);
   if (problems.length > 0) {
-    console.error("The CLI bundle is refused (design §5.10, CLI-5):");
+    console.error("The CLI bundle is refused:");
     for (const problem of problems) console.error(`  ${problem}`);
     process.exit(1);
   }
-  const repository = process.env["GITHUB_REPOSITORY"];
+  const links = {
+    repository: process.env.GITHUB_REPOSITORY,
+    homepage: process.env.PACKAGE_HOMEPAGE,
+  };
   await fs.writeFile(
     join(DIST, "package.json"),
-    `${JSON.stringify(packageJson(name, version, repository), null, 2)}\n`,
+    `${JSON.stringify(packageJson(name, version, links), null, 2)}\n`,
   );
   await fs.copyFile(join(CLI, "README.md"), join(DIST, "README.md"));
   const yamlPackage = createRequire(join(CLI, "package.json")).resolve("js-yaml/package.json");

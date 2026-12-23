@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
- * Accounts (design §5.8, S6.1 to S6.4, S6.10): sign-up and sign-in, the first
+ * Accounts: sign-up and sign-in, the first
  * administrator, the development account, GitHub and Discord identities, the links sent by
- * email, and the account itself, down to its deletion (OPS-3).
+ * email, and the account itself, down to its deletion.
  *
  * Synchronous operations join the caller's transaction; async writes use guarded snapshots.
  * Password checks run before either boundary. Completion rechecks the exact checked hash
@@ -84,7 +84,7 @@ import {
 /** The `meta` key of the setup token, kept only while there is no administrator. */
 export const SETUP_TOKEN = "setup_token";
 
-/** The development account (design §5.13), on development instances only. */
+/** The development account, on development instances only. */
 export const DEV_EMAIL = "developer@localhost";
 export const DEV_NAME = "Developer";
 
@@ -402,7 +402,7 @@ export async function signInAsync(
 }
 
 // ---------------------------------------------------------------------------------------
-// First start (S6.3)
+// First start
 
 /**
  * While there is no administrator: the setup token to print, which is `token` (the
@@ -506,7 +506,9 @@ export function completeSetup(
 ): SignedIn {
   if (!setupRequired(ctx.sql)) throw forbidden("This instance is set up already.");
   if (!validateSetupToken(ctx, request.token)) {
-    throw forbidden("The setup key is incorrect. Use the key from the deployment configuration.");
+    throw forbidden(
+      "The setup key is incorrect. Use your SETUP_KEY, or the key in the server's log.",
+    );
   }
   if (findUserByEmail(ctx.sql, request.email) !== undefined) {
     throw conflict("An account with this email address exists already.");
@@ -566,7 +568,7 @@ export async function completeSetupAsync(
       if (state.administrators !== 0) throw forbidden("This instance is set up already.");
       if (state.token === undefined || !constantTimeEqualText(state.token, request.token))
         throw forbidden(
-          "The setup key is incorrect. Use the key from the deployment configuration.",
+          "The setup key is incorrect. Use your SETUP_KEY, or the key in the server's log.",
         );
       if (state.exists) throw conflict("An account with this email address exists already.");
       const current = settingsFromData(state.stored, options.model);
@@ -640,7 +642,9 @@ export async function setupAsync(
   if (Number(administrators[0].n) !== 0) throw forbidden("This instance is set up already.");
   const token = tokens[0]?.value;
   if (typeof token !== "string" || !constantTimeEqualText(token, request.token))
-    throw forbidden("The setup key is incorrect. Use the key from the deployment configuration.");
+    throw forbidden(
+      "The setup key is incorrect. Use your SETUP_KEY, or the key in the server's log.",
+    );
   const hash = await hashPassword(request.password, passwords);
   return completeSetupAsync(sql, request, hash, { ...options, userAgent: request.userAgent });
 }
@@ -770,7 +774,7 @@ export async function devSignInAsync(
 }
 
 // ---------------------------------------------------------------------------------------
-// GitHub and Discord (S6.4)
+// GitHub and Discord
 
 /**
  * Signs in with a provider's account: the account it is linked to; or, with
@@ -1179,7 +1183,7 @@ function providerName(provider: IdentityProvider): string {
 }
 
 // ---------------------------------------------------------------------------------------
-// Links by email (S6.4), and reset links from administrators
+// Links by email, and reset links from administrators
 
 function insertEmailToken(
   ctx: Context,
@@ -1522,7 +1526,7 @@ export async function signInWithEmailLinkAsync(
   );
 }
 
-/** A password reset link for someone, for teams without an email service (S6.4). */
+/** A password reset link for someone, for teams without an email service. */
 export function createResetLink(ctx: Context, userId: number, baseUrl: string): ResetLink {
   const user = requireUserRow(ctx.sql, userId);
   const created = insertEmailToken(ctx, user.id, user.email ?? "", "reset", RESET_LINK_TTL);
@@ -1574,7 +1578,7 @@ export async function createResetLinkAsync(
 }
 
 // ---------------------------------------------------------------------------------------
-// The account (S6.10)
+// The account
 
 export interface AccountChange {
   displayName?: string;
@@ -1754,7 +1758,7 @@ export async function updateAccountAsync(
 }
 
 /**
- * Deletes an account (OPS-3): its email address, password hash, sign-in methods, sessions,
+ * Deletes an account: its email address, password hash, sign-in methods, sessions,
  * links, unused invites (revoked) and pending suggestions (withdrawn) go; its name becomes
  * "Deleted user". What it
  * wrote stays, attributed to that anonymous name. The last administrator can't leave.

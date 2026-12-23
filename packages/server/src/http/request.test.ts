@@ -130,12 +130,13 @@ test("requestId: the proxy's ID only when the proxy is trusted", () => {
   expect(requestId(odd, true) === "a b<script>").toBe(false);
 });
 
-test("clientIp: X-Forwarded-For only when the proxy is trusted", () => {
+test("clientIp: only what the proxy wrote, never what the client sent", () => {
   const request = new Request("http://quaso.test/", {
-    headers: { "X-Forwarded-For": "203.0.113.7, 10.0.0.2" },
+    headers: { "X-Forwarded-For": "6.6.6.6, 203.0.113.7", "Fly-Client-IP": "203.0.113.8" },
   });
   const info = { remoteAddr: { hostname: "10.0.0.2" } };
-  expect(clientIp(request, info, true)).toBe("203.0.113.7");
-  expect(clientIp(request, info, false)).toBe("10.0.0.2");
-  expect(clientIp(new Request("http://quaso.test/"), undefined, true)).toBe(null);
+  expect(clientIp(request, info, "X-Forwarded-For")).toBe("203.0.113.7");
+  expect(clientIp(request, info, "Fly-Client-IP")).toBe("203.0.113.8");
+  expect(clientIp(request, info, null)).toBe("10.0.0.2");
+  expect(clientIp(new Request("http://quaso.test/"), undefined, "X-Forwarded-For")).toBe(null);
 });

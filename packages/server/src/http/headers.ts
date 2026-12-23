@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * Headers on every response: security headers (design §8), and cache headers that let a
- * cache in front of the server answer most anonymous traffic (design §5.12, Caching).
+ * Headers on every response: security headers, and cache headers that let a
+ * cache in front of the server answer most anonymous traffic.
  */
 
 /** For HTML: user content is only ever text, and scripts only come from our own files. */
@@ -27,7 +27,7 @@ export const CACHE = {
   none: "private, no-store",
 } as const;
 
-/** Cloudflare Turnstile's scripts and frames, for the optional human check (S6.6). */
+/** Cloudflare Turnstile's scripts and frames, for the optional human check. */
 export const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
 export interface SecurityOptions {
@@ -51,6 +51,8 @@ export function setSecurityHeaders(headers: Headers, options: SecurityOptions = 
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("X-Frame-Options", "DENY");
+  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  headers.set("Permissions-Policy", "camera=(), geolocation=(), microphone=()");
   if (options.hsts) headers.set("Strict-Transport-Security", "max-age=31536000");
   if (headers.get("Content-Type")?.startsWith("text/html")) {
     headers.set("Content-Security-Policy", contentSecurityPolicy(options.turnstile));

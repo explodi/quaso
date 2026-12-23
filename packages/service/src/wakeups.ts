@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Wake-ups (design §5.6): the service asks the host's scheduler to wake it up later, and
+ * Wake-ups: the service asks the host's scheduler to wake it up later, and
  * stores the time in the `meta` table, so that `start()` arms it again after a restart.
  * Every wake-up goes through `scheduleWakeUp`; `alarm()` clears it once the due work ran.
  */

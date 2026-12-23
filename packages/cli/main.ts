@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
  * @module
- * The `quaso` command (design §5.10): upload the source files of an i18next project to a
- * Quaso instance, download the translations, check progress in CI and import existing
- * translations. It runs on Node ≥ 22, with only `node:` built-ins and web APIs.
+ * The `quaso` command: translate a project's locale files with an LLM and check progress, or
+ * exchange them with a Quaso instance. It runs on Node.js 22.13 or later, with only `node:`
+ * built-ins and web APIs.
  *
  * ```sh
- * npx @quaso-i18n/cli upload
- * npx @quaso-i18n/cli download
+ * npx quaso init --languages de,fr
+ * npx quaso translate
  * ```
  *
  * `run()` runs it in-process, for scripts: it returns the exit code.
@@ -31,4 +31,7 @@ if (import.meta.main !== false) {
     });
   }
   process.exitCode = await run(process.argv.slice(2));
+  // A stopped command has saved its work; its requests to the LLM would keep the process alive.
+  const stoppedBySignal = process.exitCode > 128;
+  if (stoppedBySignal) process.exit();
 }

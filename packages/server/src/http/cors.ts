@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * CORS for a website served from another origin (design §5.12, "Serving the website
- * separately"): only the origins in `CORS_ORIGINS`, with credentials, and only for `/api/`
+ * CORS for a website served from another origin:
+ * only the origins in `CORS_ORIGINS`, with credentials, and only for `/api/`
  * `/auth/` and `/files/`. By default the website is on the same origin and no CORS is needed.
  */
 import { mergeVary } from "./headers.ts";

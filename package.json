@@ -1,6 +1,6 @@
 {
   "name": "quaso-workspace",
-  "version": "1.0.0-rc.2",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -14,10 +14,11 @@
     "test": "vitest run --project unit",
     "test:demo": "node scripts/demo_game_workflow.ts",
     "test:llm": "node scripts/llm_eval.ts",
-    "check": "npm run fmt:check && npm run lint && npm run typecheck && node scripts/check_headers.ts && node scripts/check_portability.ts && node scripts/check_licenses.ts && npm test",
+    "check": "npm run fmt:check && npm run lint && npm run typecheck && node scripts/check_headers.ts && node scripts/check_references.ts && node scripts/check_portability.ts && node scripts/check_licenses.ts && npm test",
     "typecheck": "tsc --noEmit",
     "build": "npm run build:web",
     "build:web": "cd packages/web && vite build",
+    "build:cloudflare": "node scripts/build_cloudflare.ts",
     "build:cli": "node scripts/build_cli.ts",
     "docker": "docker build -f deploy/Dockerfile -t quaso:dev .",
     "docker:smoke": "npm run docker && node scripts/docker_smoke.ts",
@@ -31,13 +32,8 @@
     "cf:test": "cd packages/cloudflare && vitest run",
     "cf:types": "cd packages/cloudflare && wrangler types --strict-vars false",
     "cf:fixtures": "node packages/cloudflare/scripts/fixtures.ts",
-    "cf:build": "cd packages/cloudflare && wrangler deploy --dry-run --outdir dist --env production --containers-rollout none",
-    "cf:check": "cd packages/cloudflare && wrangler types --strict-vars false --check && tsc --noEmit && cd ../.. && npm run cf:fixtures -- --check && npm run cf:test && npm run cf:build",
-    "cf:deploy": "node packages/cloudflare/scripts/deploy.ts",
-    "cf:setup": "node packages/cloudflare/scripts/setup.ts",
-    "cf:restore": "node packages/cloudflare/scripts/restore.ts",
+    "cf:check": "cd packages/cloudflare && wrangler types --strict-vars false --check && tsc --noEmit && cd ../.. && npm run cf:fixtures -- --check && npm run cf:test && QUASO_IMAGE=owner/quaso npm run build:cloudflare",
     "lint:react": "eslint packages/design-system/src packages/web/src site/src --max-warnings 0",
-    "release": "node scripts/release.ts",
     "check:config": "node scripts/check_config_docs.ts",
     "acceptance": "npm run build:cli && node scripts/acceptance.ts",
     "workflow": "npm run build:cli && node scripts/workflow.ts",
@@ -50,22 +46,24 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "26.6.4",
-    "@typescript-eslint/parser": "8.71.0",
-    "eslint": "10.11.0",
+    "@typescript-eslint/parser": "8.77.0",
+    "eslint": "10.17.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "prettier": "3.6.2",
     "puppeteer": "25.16.0",
     "rolldown": "1.2.15",
     "typescript": "5.9.3",
-    "typescript-eslint": "8.71.0",
-    "vitest": "4.1.11"
+    "typescript-eslint": "8.77.0",
+    "vitest": "4.1.12"
   },
   "workspaces": [
     "packages/*",
     "site"
   ],
-  "overrides": {
-    "miniflare": "5.20260921.0-alpha",
-    "undici": "7.29.1"
+  "allowScripts": {
+    "esbuild": true,
+    "fsevents": true,
+    "puppeteer": false,
+    "workerd": true
   }
 }

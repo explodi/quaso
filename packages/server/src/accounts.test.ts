@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 import { assert, expect, test } from "vitest";
 /**
- * Accounts, roles and review through the HTTP API, with the real service (Sprint 6):
+ * Accounts, roles and review through the HTTP API, with the real service:
  * setup, sign-up, sign-in and sign-out with the session cookie, the Origin check, rate
- * limits, session renewal, email links, the team, and acceptance tests 4, 9 (the person
- * path) and 10.
+ * limits, session renewal, email links, and the team.
  */
 import type { ExportResult, SessionInfo, StringsPage, SuggestionInfo } from "@quaso/core";
 import { type Service, SYSTEM } from "@quaso/service";
@@ -78,7 +77,7 @@ interface Instance {
   emails: { to: string; subject: string; text: string }[];
   /**
    * The emails sent so far, once there are `count`: links go out after the answer, so an
-   * answer never waits for the email API (S6.4).
+   * answer never waits for the email API.
    */
   sent(count: number): Promise<Instance["emails"]>;
   /** Holds the email API's answers until the function returned is called. */
@@ -214,7 +213,6 @@ test("accounts API: first start, then sign-up, sign-in and sign-out with the coo
     expect(before).toStrictEqual({
       user: null,
       setupRequired: true,
-      setupKeyConfigured: true,
       dev: false,
       providers: { github: false, discord: false, email: false },
       humanCheck: null,
@@ -274,6 +272,111 @@ test("accounts API: first start, then sign-up, sign-in and sign-out with the coo
     );
   } finally {
     real.close();
+  }
+});
+
+test("accounts API: without a public address, the address a visitor uses is the site's", async () => {
+  const s = await instance({ PUBLIC_URL: "" });
+  try {
+    const signIn = (origin: string) =>
+      s.app(
+        new Request("http://192.168.1.10:8000/api/v1/auth/signin", {
+          method: "POST",
+          headers: {
+            Origin: origin,
+            Host: "192.168.1.10:8000",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ email: "nobody@example.com", password: PASSWORD }),
+        }),
+      );
+    expect((await signIn("http://192.168.1.10:8000")).status).toBe(401);
+    expect((await signIn("http://evil.example.com")).status).toBe(403);
+    // Behind an https proxy the cookie must be Secure, which needs PUBLIC_URL.
+    const throughProxy = await signIn("https://192.168.1.10:8000");
+    expect(throughProxy.status).toBe(403);
+    expect((await throughProxy.json()).error.message).toBe(
+      "Refused: this request comes from another site than http://localhost:8000. " +
+        "If people open Quaso at another address, set PUBLIC_URL to it.",
+    );
+  } finally {
+    s.close();
+  }
+});
+
+test("accounts API: on a private address, a website's own name is refused (DNS rebinding)", async () => {
+  const s = await instance({ PUBLIC_URL: "", QUASO_DEV: "1" });
+  try {
+    const get = (path: string, host: string) =>
+      s.app(new Request(`http://${host}${path}`, { headers: { Host: host } }));
+    expect((await get("/api/v1/strings?language=fr", "192.168.1.10:8000")).status).toBe(200);
+    expect((await get("/healthz", "evil.example.com")).status).toBe(200);
+    expect((await get("/api/v1/strings?language=fr", "evil.example.com")).status).toBe(403);
+    const signIn = await get("/auth/dev-login", "evil.example.com");
+    expect(signIn.status).toBe(403);
+    expect(signIn.headers.getSetCookie()).toStrictEqual([]);
+    expect((await signIn.json()).error.message).toBe(
+      "This server doesn't know the address you used. " +
+        "Set PUBLIC_URL to the address people open, such as https://translate.example.com.",
+    );
+  } finally {
+    s.close();
+  }
+});
+
+test("accounts API: behind a public name, other names can read but not write", async () => {
+  const s = await instance({ PUBLIC_URL: "https://translate.example.com", CORS_ORIGINS: ORIGIN });
+  try {
+    const call = (method: string, path: string, origin: string) =>
+      s.app(
+        new Request(`https://old.example.com${path}`, {
+          method,
+          headers: { Host: "old.example.com", Origin: origin },
+        }),
+      );
+    const read = await call("GET", "/api/v1/strings?language=fr", "https://old.example.com");
+    expect(read.status).toBe(200);
+    const write = await call("POST", "/api/v1/auth/signout", "https://old.example.com");
+    expect(write.status).toBe(403);
+    const own = await call("POST", "/api/v1/auth/signout", "https://translate.example.com");
+    expect(own.status).toBe(204);
+  } finally {
+    s.close();
+  }
+});
+
+test("accounts API: with a public address, only that address may write", async () => {
+  const s = await instance({
+    PUBLIC_URL: "http://192.168.1.10:8000",
+    CORS_ORIGINS: ORIGIN,
+  });
+  try {
+    const signIn = (address: string) =>
+      s.app(
+        new Request(`${address}/api/v1/auth/signin`, {
+          method: "POST",
+          headers: {
+            Origin: address,
+            Host: new URL(address).host,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ email: "admin@example.com", password: PASSWORD }),
+        }),
+      );
+    const response = await signIn("http://192.168.1.10:8000");
+    expect(response.status).toBe(200);
+    // Browsers don't keep a Secure cookie that came over plain http.
+    expect(response.headers.getSetCookie()[0]).toMatch(/; HttpOnly; SameSite=Lax$/);
+    expect((await signIn("http://192.168.1.10:9000")).status).toBe(403);
+    expect((await signIn("https://192.168.1.10:8000")).status).toBe(403);
+    const rebound = await s.app(
+      new Request("http://evil.example.com/api/v1/strings?language=fr", {
+        headers: { Host: "evil.example.com" },
+      }),
+    );
+    expect(rebound.status).toBe(403);
+  } finally {
+    s.close();
   }
 });
 
@@ -512,7 +615,7 @@ test("accounts API: an expired token is renewed from the service; a revoked sess
   }
 });
 
-test("acceptance test 10: a visitor signs up, volunteers for French, is approved, and suggests", async () => {
+test("a visitor signs up, volunteers for French, is approved, and suggests", async () => {
   const s = await instance();
   try {
     const { browser: visitor, id } = await signUp(s, "camille@example.com", "Camille");
@@ -617,7 +720,7 @@ test("accounts API: recovery immediately blocks revoked cookies on writes and pr
   }
 });
 
-test("acceptance test 4: a volunteer's correction is downloaded once a manager approves it, blue", async () => {
+test("a volunteer's correction is downloaded once a manager approves it, blue", async () => {
   const s = await instance();
   try {
     const { browser: volunteer, id } = await signUp(s, "camille@example.com", "Camille");
@@ -699,7 +802,7 @@ test("acceptance test 4: a volunteer's correction is downloaded once a manager a
   }
 });
 
-test("acceptance test 9, the person path: dropping {{count}} is refused with qa_failed", async () => {
+test("dropping {{count}} is refused with qa_failed", async () => {
   const s = await instance();
   try {
     const items = await stringId(s.admin, "items");

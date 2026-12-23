@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * The translation panel's inputs: placeholder and reference chips, masked references, and
- * one input per plural form (design §5.2, §5.9).
+ * one input per plural form.
  *
  * Nesting references such as `$t(common:back)` are shown masked as `⟦1⟧`, `⟦2⟧`, … so that
  * translators can't mistype them, numbered by their order in the English, the same

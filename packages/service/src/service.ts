@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The service (design §3): the project's logic and data behind the ports. `createService`
+ * The service: the project's logic and data behind the ports. `createService`
  * builds it; the host (the Node server, or the Durable Object) calls `start()` once, then
  * the `ServiceApi` methods, and `alarm()` when the scheduler fires.
  */
@@ -97,7 +97,7 @@ export interface ServiceOptions {
   monthlyTokenBudget?: number | null;
   /**
    * Called before migrating an existing database to a newer schema, so the host can take a
-   * snapshot first (design §5.3). Not called for a new, empty database.
+   * snapshot first. Not called for a new, empty database.
    */
   beforeMigrate?: (from: number, to: number) => void | Promise<void>;
   /**
@@ -123,7 +123,7 @@ export interface Service extends ServiceApi {
    */
   start(): Promise<StartResult>;
   /**
-   * Runs due work (LLM jobs, from Sprint 5). The host calls it when the scheduler fires, and
+   * Runs due work (LLM jobs). The host calls it when the scheduler fires, and
    * calls it again later if it fails: the stored wake-up is cleared only after the work ran.
    */
   alarm(): Promise<void>;
@@ -378,7 +378,7 @@ export function createService(options: ServiceOptions): Service {
         nextWakeUp: nextWakeUp(ctx.sql),
       })),
 
-    // People: sign-in, accounts, the team, suggestions, review and direct edits (Sprint 6).
+    // People: sign-in, accounts, the team, suggestions, review and direct edits.
     ...accountsMethods(ctx, call, {
       dev: options.dev ?? false,
       passwordIterations: options.passwordIterations,
@@ -403,7 +403,7 @@ export function createService(options: ServiceOptions): Service {
       call,
     ),
 
-    // LLM jobs, usage and models (Sprint 5).
+    // LLM jobs, usage and models.
     ...llm.methods(call),
     ...laterMethods(ctx, call),
     ...emailMethods(

@@ -408,7 +408,7 @@ function plain(rows: Record<string, unknown>[]) {
 
 test("GET /backup with local storage: a consistent SQLite copy, then the file is gone", async () => {
   const dir = await fs.mkdtemp(join(tmpdir(), "quaso-test-"));
-  const config = testConfig({ DATA_DIR: dir, SECRET_KEY: "k".repeat(64) });
+  const config = testConfig({ DATA_DIR: dir });
   const local = await startLocalService(config, silentLogger);
   try {
     const people = await project(local.service, local.storage.sql);

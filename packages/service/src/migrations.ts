@@ -13,7 +13,7 @@ import {
 import { MIGRATION_9, CONTEXT_FILE_STATEMENTS } from "./migrations/009_context_files.ts";
 import type { Statement } from "./ports.ts";
 
-/** Schema history begins at Beta 2; future releases append migrations. */
+/** A schema change is a new migration at the end: databases have already run the others. */
 export interface Migration {
   version: number;
   name: string;

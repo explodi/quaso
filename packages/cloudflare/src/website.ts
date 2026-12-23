@@ -5,6 +5,7 @@
  * server, any page path that isn't a file gets `index.html`, and a missing build file under
  * `/assets/` stays a 404.
  */
+import { publicOrigin } from "./address.ts";
 import { CACHE, setSecurityHeaders } from "../../server/src/http/headers.ts";
 
 export async function serveWebsite(request: Request, env: Env): Promise<Response> {
@@ -18,7 +19,7 @@ export async function serveWebsite(request: Request, env: Env): Promise<Response
   const headers = new Headers(response.headers);
   const turnstile = (env as unknown as Record<string, unknown>).TURNSTILE_SITE_KEY;
   setSecurityHeaders(headers, {
-    hsts: env.PUBLIC_URL.startsWith("https:"),
+    hsts: publicOrigin(env, request.url).startsWith("https:"),
     turnstile: typeof turnstile === "string" && turnstile.trim() !== "",
   });
   // The HTML is revalidated every time: a page kept from before a deployment would ask

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Backups and restore (design §5.12, OPS-2, S8.9, S9.1, S9.2): the whole instance, read
+ * Backups and restore: the whole instance, read
  * table by table in chunks, so that a JSON export or a SQLite file can be built without
  * holding everything in memory (in a Durable Object too); and a restore session that
  * writes such a backup into an empty instance of either kind.
@@ -1375,7 +1375,7 @@ export async function restoreBackup(
 export function requireBackupGeneration(generation: unknown): void {
   if (generation !== "beta-2") {
     throw badRequest(
-      "Beta 1 (1.0.0-rc.1) backups are not supported. Start a fresh Beta 2 instance and import your translation files instead.",
+      "Beta 1 backups are not supported. Start a fresh Beta 2 instance and import your translation files instead.",
     );
   }
 }

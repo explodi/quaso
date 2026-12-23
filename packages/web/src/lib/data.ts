@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * A small data-fetching module (design §5.9): `useQuery` with an in-memory cache shared by
+ * A small data-fetching module: `useQuery` with an in-memory cache shared by
  * the whole website, deduplicated requests, revalidation when the window gets focus again,
  * polling (`refreshInterval`: the design's "polling, not WebSockets", so job progress and
  * new translations appear), `invalidate` by key prefix, and `useMutation`.

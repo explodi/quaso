@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The API routes for people (design §5.8, §5.11; Sprint 6), under `/api/v1`: sign-in and
+ * The API routes for people, under `/api/v1`: sign-in and
  * sessions, the account, volunteers and the team, suggestions and review, and direct
  * edits. `API_ROUTES` includes them, so the router serves them and the OpenAPI document
  * describes them. Routes that sign in answer with the session info and set the session
@@ -31,7 +31,6 @@ import {
 import { SYSTEM, ServiceError } from "@quaso/service";
 import { json } from "../http/response.ts";
 import { RATE_RULES } from "../rate_limit.ts";
-import { setupKeyConfigured } from "../setup_key.ts";
 import type { ApiRoute } from "./api.ts";
 import { route } from "./route.ts";
 
@@ -173,11 +172,6 @@ export const ACCOUNT_ROUTES: ApiRoute[] = [
     handle: async ({ service, actor, body, http }) => {
       if (!(await service.getSession(SYSTEM, {})).setupRequired)
         throw new ServiceError("not_found", "Setup is no longer available.");
-      if (!setupKeyConfigured(http.accounts.config))
-        throw new ServiceError(
-          "unavailable",
-          "Set SETUP_KEY to at least 16 random characters, then restart.",
-        );
       http.accounts.limiter.check([`setup:${http.ip ?? "unknown"}`, RATE_RULES.setup]);
       const result = await service.completeSetup(actor, {
         ...body,
@@ -304,8 +298,7 @@ export const ACCOUNT_ROUTES: ApiRoute[] = [
     method: "DELETE",
     path: "/account",
     operationId: "deleteAccount",
-    summary:
-      'Delete your account (OPS-3): confirm with "delete", and your password if you have one',
+    summary: 'Delete your account: confirm with "delete", and your password if you have one',
     tag: "Account",
     access: "signed in",
     body: DeleteAccountRequest,

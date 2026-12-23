@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The strings for the editor and the public site (WEB-1, WEB-2): lists with filters,
+ * The strings for the editor and the public site: lists with filters,
  * search and paging, and one string with everything around it.
  */
 import {
@@ -261,7 +261,7 @@ function listResult(
   };
 }
 
-/** The last LLM failure of each string in a language, while it stands (design §5.6). */
+/** The last LLM failure of each string in a language, while it stands. */
 function llmFailures(ctx: Context, ids: number[], language: string): Map<number, string> {
   if (ids.length === 0) return new Map();
   const rows = ctx.sql.query<{ string_id: number; reason: string }>(

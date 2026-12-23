@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The renderer (design §5.2 Writing, FMT-2, FMT-3): rebuilds a language's file from the
+ * The renderer: rebuilds a language's file from the
  * English entries and the translations.
  */
 import { DOCUMENT_KEY, type FileFormat, isMarkdownFormat, normalizeDocument } from "./documents.ts";
@@ -25,11 +25,11 @@ import {
 export interface RenderOptions {
   /** The target language, for its plural categories. */
   language: string;
-  /** The English file's format. The output always ends with a newline (FMT-3). */
+  /** The English file's format. The output always ends with a newline. */
   format: FileFormat;
   pluralOverride?: PluralOverride;
   /**
-   * What an untranslated entry becomes: the English (`source`, the default, FMT-2), or
+   * What an untranslated entry becomes: the English (`source`, the default), or
    * nothing (`omit`), for apps whose i18n falls back to the source language by itself.
    */
   untranslated?: Untranslated;
@@ -47,7 +47,7 @@ export type Untranslated = "source" | "omit";
  * | English entry      | Written value                                                    |
  * | ------------------ | ---------------------------------------------------------------- |
  * | text, translated   | the translation (a string)                                       |
- * | text, untranslated | the English text (FMT-2)                                         |
+ * | text, untranslated | the English text                                         |
  * | plural / ordinal   | one key per category the language needs (`categoriesFor`), in   |
  * |                    | CLDR order, at the group's position: `base_<cat>` or             |
  * |                    | `base_ordinal_<cat>`. Each form comes from the translation; when  |
@@ -191,7 +191,7 @@ function pluralBase(entry: PluralEntry): string {
 
 /**
  * One form of a plural group: the translation's, else the English form of the same
- * category, else the English `other` (FMT-2).
+ * category, else the English `other`.
  */
 function pluralForm(
   entry: PluralEntry,

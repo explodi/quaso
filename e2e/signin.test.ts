@@ -278,13 +278,34 @@ browserTest(
 );
 
 browserTest(
-  "setup key: missing configuration explains how to enable setup",
-  { unclaimed: true, env: { SETUP_KEY: "" } },
+  "setup link: fills in the key, which leaves the address bar and the history",
+  { unclaimed: true },
   async ({ server, browser }) => {
     const { page, problems } = await openTab(browser, server, "/settings");
     await waitFor(page, () => location.pathname === "/setup");
-    expect(await text(page, "main")).toContain("Set SETUP_KEY to at least 16 random characters");
-    expect(await page.$("main form")).toBe(null);
+    const main = await text(page, "main");
+    expect(main).toContain("Anyone who can open this address can read your source text");
+    expect(main).toContain("or the key in the server's log if you set none");
+
+    // In a tab that already shows the setup page.
+    await page.goto(`${server.url}/setup#key=key-from-the-first-link`);
+    await waitFor(page, () => location.href.endsWith("/setup"));
+    expect(await page.$eval("main input", (input) => input.value)).toBe("key-from-the-first-link");
+
+    // In a new visit.
+    await page.goto("about:blank");
+    await page.goto(`${server.url}/setup#key=key-from-the-second-link`);
+    await waitFor(page, () => location.href.endsWith("/setup"));
+    expect(await page.$eval("main input", (input) => input.value)).toBe("key-from-the-second-link");
+    const session = await page.createCDPSession();
+    const { entries } = await session.send("Page.getNavigationHistory");
+    expect(entries.map((entry) => entry.url)).toStrictEqual([
+      "about:blank",
+      `${server.url}/setup`,
+      `${server.url}/setup`,
+      "about:blank",
+      `${server.url}/setup`,
+    ]);
     expect(problems).toStrictEqual([]);
   },
 );

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Starting and following LLM jobs (design §5.6, S5.6; LLM-2, LLM-3): one string, a
+ * Starting and following LLM jobs: one string, a
  * selection, a file, a language or everything, from the website or `quaso translate`; and
  * the automatic job an upload queues. A dry run counts the work and estimates the tokens
  * without creating anything.
@@ -209,7 +209,7 @@ function normalizeScope(
 }
 
 /**
- * A person limited to some languages (ROLE-3) runs jobs in those only: a scope naming
+ * A person limited to some languages runs jobs in those only: a scope naming
  * another is `forbidden`, and one naming none covers theirs.
  */
 function limitScope(ctx: Context, actor: Actor, scope: StoredScope): void {
@@ -590,7 +590,7 @@ async function readJobs(sql: Sql, actor: Actor, selection: Statement): Promise<J
 
 /**
  * `DELETE /jobs/{id}`: cancels a job. Administrators may cancel any job, managers those in
- * their languages (ROLE-3), an API key the jobs it started. Batches running meanwhile are dropped when they return.
+ * their languages, an API key the jobs it started. Batches running meanwhile are dropped when they return.
  */
 export function cancelJob(ctx: Context, actor: Actor, id: number): JobInfo {
   if (!can(ctx, actor, "translate")) throw denied(actor);

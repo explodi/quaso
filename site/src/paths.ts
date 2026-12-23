@@ -61,3 +61,20 @@ export const SITE_CSS = "assets/site.css";
 
 /** Documentation typography and layout, layered over the shared design system. */
 export const GFM_CSS = "assets/gfm.css";
+
+/** The site's one script, from src/site.ts. Pages are complete without it. */
+export const SITE_JS = "assets/site.js";
+
+/** The documentation's text, which the script loads when a reader opens the search. */
+export const SEARCH_INDEX = "search.json";
+
+/** The picture that chats and social networks show beside a link to the site. */
+export const SOCIAL_CARD = "social-card.png";
+
+/** The site's Markdown index for LLMs and agents (https://llmstxt.org). */
+export const LLMS_TXT = "llms.txt";
+
+/** The public address of an output path; index pages are their folder, as in links. */
+export function siteUrlOf(siteUrl: string | undefined, path: string): string | undefined {
+  return siteUrl && new URL(relativeHref(HOME, path), `${siteUrl}/`).href;
+}

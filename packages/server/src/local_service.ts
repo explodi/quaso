@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The service with local storage (design §3): the data folder, then the service on its
+ * The service with local storage: the data folder, then the service on its
  * SQLite file, started (migrated after a snapshot) and woken up by the storage's timers.
  */
 import { createAsyncService, type Logger, type Service, SYSTEM } from "@quaso/service";

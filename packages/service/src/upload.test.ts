@@ -384,7 +384,7 @@ test("languages are added once, canonical, with a warning when the runtime lacks
   expect(again.uploadId).toBe(null);
 });
 
-test("limits set locked maximum lengths, recheck translations, and clear old ones (FMT-4)", async () => {
+test("limits set locked maximum lengths, recheck translations, and clear old ones", async () => {
   using instance = await project();
   write(instance, "common.json", "title", "de", "Der Wegfahrer");
   const limited = await uploadJson(
@@ -424,7 +424,7 @@ test("limits set locked maximum lengths, recheck translations, and clear old one
   expect(qa()).toBe(0);
 });
 
-test("renames move translations and history to the new key (STR-6)", async () => {
+test("renames move translations and history to the new key", async () => {
   using instance = await project();
   write(instance, "common.json", "menu.play", "de", "Spielen");
   const play = stringId(instance.sql, "common.json", "menu.play");

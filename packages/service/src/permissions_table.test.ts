@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { expect, test } from "vitest";
 /**
- * The whole permission table (design §5.8, ROLE-2, ROLE-3): every action, for every kind
+ * The whole permission table: every action, for every kind
  * of actor, with no language, a language the person is limited to, and another one, for
  * people limited to French and for people with every language. A new action fails here
  * until it has its row.
@@ -67,7 +67,7 @@ const TABLE: Record<Action, Who[]> = {
   account: ["none", "contributor", "manager", "administrator", "system"],
 };
 
-/** Actions limited to the person's languages (ROLE-3); never for administrators. */
+/** Actions limited to the person's languages; never for administrators. */
 const LIMITED: Action[] = ["suggest", "edit", "review", "glossary", "comment"];
 
 test("permissions: the whole table, every action for every actor and language limit", async () => {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /**
- * The project's languages (design §5.3): the target languages, never the source language,
- * with their plural overrides. The service is the last word on plural categories (design
- * §5.1), so it reports the categories it uses for each language.
+ * The project's languages: the target languages, never the source language,
+ * with their plural overrides. The service is the last word on plural categories,
+ * so it reports the categories it uses for each language.
  */
 import {
   canonicalLanguageTag,

@@ -208,7 +208,7 @@ test("API errors keep their code and details, with exit codes", async () => {
   ]);
 });
 
-test("exitCodeFor maps the error codes of design §5.10", () => {
+test("exitCodeFor maps the API's error codes", () => {
   const cases: [string | undefined, number, number][] = [
     ["bad_request", 400, 2],
     ["validation_failed", 400, 2],

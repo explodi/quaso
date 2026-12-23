@@ -49,6 +49,16 @@ test("settings the config leaves out stay as they are", async () => {
   expect(settingsOf(instance).description).toBe("Written on the website");
 });
 
+test("one syntax setting leaves the others as they are", async () => {
+  using instance = await startTestService();
+  const placeholders = { prefix: "[[", suffix: "]]" };
+  await instance.service.updateSettings(SYSTEM, {
+    syntax: { ...settingsOf(instance).syntax, ...placeholders },
+  });
+  await upload(instance, { syntax: { icu: true } });
+  expect(settingsOf(instance).syntax).toMatchObject({ ...placeholders, icu: true });
+});
+
 test("the config wins over a value changed on the website", async () => {
   using instance = await startTestService();
   await upload(instance, { name: "Quaso Quest" });

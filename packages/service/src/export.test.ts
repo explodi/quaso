@@ -77,7 +77,7 @@ test("export renders every file in every language, with SHA-256, byte-stable", a
   );
 });
 
-test("untranslated strings fall back to the English (FMT-2)", async () => {
+test("untranslated strings fall back to the English", async () => {
   using instance = await project();
   const files = content(await instance.service.exportFiles(SYSTEM, { languages: ["de"] }));
   expect(files["de/common.json"]).toStrictEqual(COMMON);
@@ -165,7 +165,7 @@ test("hidden strings and hidden files are never exported", async () => {
   );
 });
 
-test("outdated translations are still exported (STR-4)", async () => {
+test("outdated translations are still exported", async () => {
   using instance = await project();
   write(instance, "common.json", "title", "de", "Wegfahrer");
   await uploadJson(instance.service, {

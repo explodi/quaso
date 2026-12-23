@@ -93,7 +93,12 @@ it("says how far along a start is", async () => {
 });
 
 it("says the instance is paused during maintenance, and still serves the website", async () => {
-  const paused = { ...env, QUASO_RESTORE_PAUSED: "true" } as unknown as Env;
-  expect(JSON.parse((await call("/wake", paused)).text)).toEqual({ state: "paused" });
+  const own = withOwnContainer();
+  const paused = { ...own.bindings, QUASO_PAUSED: "true" } as unknown as Env;
+  await own.container.setStartupStatus({ state: "paused", stopped: true });
+  expect(JSON.parse((await call("/wake", paused)).text)).toEqual({
+    state: "paused",
+    stopped: true,
+  });
   expect((await call("/", paused)).status).toBe(200);
 });

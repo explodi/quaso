@@ -9,7 +9,7 @@ import {
   Button,
 } from "@quaso/design-system";
 /**
- * The file tree with progress per file (design §5.9), following the WAI-ARIA tree pattern:
+ * The file tree with progress per file, following the WAI-ARIA tree pattern:
  * ↑ and ↓ move, → opens a folder or moves into it, ← closes it or moves to its parent,
  * Home and End jump, Enter opens a file (or opens and closes a folder). One item is in the
  * Tab order at a time.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { Fetch } from "@quaso/core";
 /**
- * The Gemini provider (design §5.6, LLM-1, LLM-8): the Gemini API over `fetch`, with no
+ * The Gemini provider: the Gemini API over `fetch`, with no
  * SDK. Structured output with a response schema, safety settings, usage metadata, and
  * retries with exponential backoff and full jitter for rate limits, server errors and
  * network errors, honouring `Retry-After`.

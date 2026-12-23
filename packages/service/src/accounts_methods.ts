@@ -203,7 +203,7 @@ export function accountsMethods(ctx: Context, call: Call, options: AccountsOptio
           if (!setupRequired(ctx.sql)) throw forbidden("This instance is set up already.");
           if (!accounts.validateSetupToken(ctx, request.token)) {
             throw forbidden(
-              "The setup key is incorrect. Use the key from the deployment configuration.",
+              "The setup key is incorrect. Use your SETUP_KEY, or the key in the server's log.",
             );
           }
         });

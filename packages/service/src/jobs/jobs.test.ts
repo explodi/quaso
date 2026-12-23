@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 import { assert, expect, test } from "vitest";
 /**
- * The whole LLM flow with the fake translator (S5.8): uploads queue jobs, the alarm runs
- * them, and the results follow the state rules of design §5.4.
+ * The whole LLM flow with the fake translator: uploads queue jobs, the alarm runs
+ * them, and the results follow the state rules.
  */
 import type { PluralForms } from "@quaso/core";
 import { ANONYMOUS, SYSTEM } from "../api.ts";
@@ -316,7 +316,7 @@ test("jobs: who may start, see and cancel them", async () => {
   expect(missing.code).toBe("not_found");
 });
 
-test("jobs: a manager limited to some languages runs and cancels jobs in those only (ROLE-3)", async () => {
+test("jobs: a manager limited to some languages runs and cancels jobs in those only", async () => {
   using instance = await project();
   const { service } = instance;
   const polish = addUser(instance.sql, "manager", ["pl"], "Polish manager");

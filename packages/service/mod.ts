@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * @module
- * The service: the project's logic and data, behind the ports (design §3). The same code
+ * The service: the project's logic and data, behind the ports. The same code
  * runs in the Node server with local storage and in a Cloudflare Durable Object.
  *
  * The `node:sqlite` adapter has its own entry point (`@quaso/service/node-sqlite`), and so

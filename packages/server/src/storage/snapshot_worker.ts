@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Takes a snapshot on its own connection, in a worker, so the server's connection and its
- * requests go on meanwhile (design §8). The copy is one step of SQLite's backup API, so it
+ * requests go on meanwhile. The copy is one step of SQLite's backup API, so it
  * sees one consistent state of the database.
  */
 import { backup, DatabaseSync } from "node:sqlite";

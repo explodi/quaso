@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * API keys (OPS-3): random secrets starting with `qso_`, shown once and stored as SHA-256
+ * API keys: random secrets starting with `qso_`, shown once and stored as SHA-256
  * hashes, with the `read` or `upload` scope. The server authenticates a key with
  * `authenticateToken` and passes the key's ID to the service as the actor.
  *

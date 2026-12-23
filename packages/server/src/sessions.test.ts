@@ -76,7 +76,7 @@ test("sessions: a session the service no longer knows clears the cookie", async 
   });
   const setCookie = await cookies.issue(SESSION_ID, 7);
   valid.delete(SESSION_ID);
-  // Still trusted for the rest of the hour (design §5.8: revoked within the hour)...
+  // Still trusted for the rest of the hour (revoked within the hour)...
   expect((await cookies.read(withCookie(setCookie), true)).session?.userId).toBe(7);
   now += TOKEN_TTL_MS + 1;
   // ...then gone.
@@ -105,7 +105,7 @@ test("sessions: forged, tampered and foreign tokens are checked with the service
   expect(forged.session?.userId).toBe(7);
   assert(forged.setCookie?.startsWith(`${SESSION_COOKIE}=${SESSION_ID}.`));
 
-  // A token signed with another key (SECRET_KEY changed): the session survives.
+  // A token signed with another key (a restored instance has a new one): the session survives.
   const foreign = (await other.issue(SESSION_ID, 7)).split(";")[0];
   expect((await cookies.read(withCookie(foreign))).session?.userId).toBe(7);
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The container (design §5.12): the same Docker image as everywhere (`deploy/Dockerfile`),
+ * The container: the same Docker image as everywhere (`deploy/Dockerfile`),
  * controlled by a Durable Object from `@cloudflare/containers`. The server inside keeps
  * nothing: its disk is wiped when the instance stops, so it uses private D1/R2 bindings.
  * It goes to sleep after `CONTAINER_SLEEP_AFTER`
@@ -8,14 +8,14 @@
  * it, which can take a minute: the website, served by the Worker, shows how far along it is
  * (`startupStatus`).
  *
- * The Worker passes the server the settings it needs as environment variables. The Gemini
- * key is passed to the server, which runs the LLM jobs.
+ * The Worker passes the server the settings it needs as environment variables.
  */
 import { Container } from "@cloudflare/containers";
-import { sha256Hex } from "@quaso/core";
+import { publicOrigin } from "./address.ts";
 import { handleD1 } from "./d1_handler.ts";
 import { handleR2 } from "./r2_handler.ts";
 import { createLogger } from "./log.ts";
+import { versionProblem } from "./version_check.ts";
 
 export function locationHint(value: string | undefined): DurableObjectLocationHint | undefined {
   const hint = value?.trim().toLowerCase();
@@ -46,17 +46,15 @@ export const TYPICAL_START_MS = 60_000;
 export type StartupStatus =
   | { state: "ready" }
   | { state: "starting"; elapsedMs: number; expectedMs: number }
-  | { state: "paused" };
+  /** `stopped`: the server has exited, so nothing but the operator changes the database. */
+  | { state: "paused"; stopped: boolean };
 
 /**
  * Optional settings passed through to the server as they are, when set on the Worker (as
- * secrets or variables): sign-in, email, the setup key, logs and CORS.
+ * secrets or variables): sign-in, the setup key, logs and CORS.
  */
 export const PASSED_THROUGH = [
   "SETUP_KEY",
-  "EMAIL_PROVIDER",
-  "EMAIL_API_KEY",
-  "EMAIL_FROM",
   "GITHUB_CLIENT_ID",
   "GITHUB_CLIENT_SECRET",
   "DISCORD_CLIENT_ID",
@@ -65,26 +63,18 @@ export const PASSED_THROUGH = [
   "TURNSTILE_SECRET_KEY",
   "LOG_LEVEL",
   "CORS_ORIGINS",
-  "GEMINI_API_KEY",
-  "GEMINI_MODEL",
-  "LLM_CONCURRENCY",
-  "LLM_MONTHLY_TOKEN_BUDGET",
-  "BACKUP_RETENTION_DAYS",
 ] as const;
 
 /**
  * Internal host selection is fixed; the operator cannot redirect storage through a public URL.
  */
-export function containerEnv(env: Env): Record<string, string> {
-  const publicUrl = env.PUBLIC_URL.trim().replace(/\/+$/, "");
-  // Optional settings aren't in the generated `Env` (only required secrets are), so they
-  // are read by name.
+export function containerEnv(env: Env, publicUrl: string): Record<string, string> {
+  // Optional settings aren't in the generated `Env`, so they are read by name.
   const all = env as unknown as Record<string, unknown>;
   const vars: Record<string, string> = {
     PORT: String(CONTAINER_PORT),
     PUBLIC_URL: publicUrl,
     QUASO_CLOUDFLARE: "true",
-    SECRET_KEY: env.SECRET_KEY,
     // Requests come through the Worker, which sets X-Forwarded-For and X-Request-Id.
     TRUST_PROXY: "true",
   };
@@ -111,11 +101,14 @@ export class QuasoContainer extends Container<Env> {
     super(ctx, env, {
       defaultPort: CONTAINER_PORT,
       sleepAfter: sleepAfter(env),
-      envVars: containerEnv(env),
     });
   }
-  private async restorePaused() {
-    return (await this.ctx.storage.get<boolean>("restorePaused")) === true;
+  /**
+   * An operator is restoring the database. It is a setting of the deployment, and there is one
+   * controller: once it says "paused", no Worker of any age can start the server.
+   */
+  private paused() {
+    return this.env.QUASO_PAUSED === "true";
   }
   private async serverReady() {
     const state = await this.getState();
@@ -133,10 +126,15 @@ export class QuasoContainer extends Container<Env> {
     if (this.startup) return this.startup.done;
     const startedAt = Date.now();
     const deploy = this.deployId();
-    const done = this.startAndWaitForPorts({
-      ports: CONTAINER_PORT,
-      cancellationOptions: START_LIMITS,
-    })
+    const start = async () => {
+      const publicUrl = (await this.ctx.storage.get<string>("publicUrl")) ?? "";
+      this.envVars = containerEnv(this.env, publicUrl);
+      await this.startAndWaitForPorts({
+        ports: CONTAINER_PORT,
+        cancellationOptions: START_LIMITS,
+      });
+    };
+    const done = start()
       .then(() =>
         this.ctx.storage.put({ lastStartMs: Date.now() - startedAt, serverDeploy: deploy }),
       )
@@ -146,9 +144,20 @@ export class QuasoContainer extends Container<Env> {
     this.startup = { done, startedAt };
     return done;
   }
+  /** The server's own address, kept for the starts that no request causes. */
+  private async rememberAddress(url: string) {
+    const address = publicOrigin(this.env, url);
+    // Every request passes here: write only a change.
+    if ((await this.ctx.storage.get<string>("publicUrl")) === address) return;
+    await this.ctx.storage.put("publicUrl", address);
+  }
   /** Whether the server is ready; if it isn't, starts it without waiting. */
-  async startupStatus(): Promise<StartupStatus> {
-    if (await this.restorePaused()) return { state: "paused" };
+  async startupStatus(url: string): Promise<StartupStatus> {
+    if (this.paused()) {
+      await this.stop();
+      return { state: "paused", stopped: this.ctx.container?.running !== true };
+    }
+    await this.rememberAddress(url);
     if (await this.serverReady()) return { state: "ready" };
     this.startServer().catch((error) =>
       createLogger("controller").error("The container didn't start", { error }),
@@ -185,12 +194,15 @@ export class QuasoContainer extends Container<Env> {
       log.error("Couldn't retire the server of an earlier deploy", { error });
     }
   }
+  override async fetch(request: Request): Promise<Response> {
+    await this.rememberAddress(request.url);
+    return await super.fetch(request);
+  }
   override async containerFetch(
     ...args: Parameters<Container<Env>["containerFetch"]>
   ): Promise<Response> {
     const work = (async () => {
-      if (await this.restorePaused())
-        return new Response("The instance is paused for restoration.", { status: 503 });
+      if (this.paused()) return new Response("The instance is paused.", { status: 503 });
       if (this.retirement) await this.retirement;
       if (await this.serverReady()) await this.retireIfOutdated();
       if (!(await this.serverReady())) {
@@ -211,66 +223,16 @@ export class QuasoContainer extends Container<Env> {
       this.requests.delete(work);
     }
   }
-  async pauseForRestore(key: string, force = false) {
-    const operation = sha256Hex(key);
-    await this.ctx.storage.transaction(async (storage) => {
-      const owner = await storage.get<string>("restoreOwner");
-      if (owner !== undefined && owner !== operation && !force)
-        throw new Error(
-          "Another restore owns the maintenance pause. Inspect it before using --takeover or --resume.",
-        );
-      await storage.put("restoreOwner", operation);
-      await storage.put("restorePaused", true);
-    });
-    this.deleteSchedules("wake");
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => reject(new Error("The container did not stop within 60 seconds.")),
-        60_000,
-      );
-    });
-    try {
-      await Promise.race([
-        (async () => {
-          await this.stop();
-          await Promise.allSettled([...this.requests]);
-          // A request already starting when pause began must settle before the final stop.
-          await this.stop();
-          const runtime = this.ctx.container;
-          if (!runtime) throw new Error("The controller has no container runtime to stop.");
-          if (runtime.running) {
-            try {
-              await runtime.monitor();
-            } catch (error) {
-              if (runtime.running) throw error;
-            }
-          }
-          if (runtime?.running) throw new Error("The container is still running.");
-        })(),
-        timeout,
-      ]);
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  async resumeAfterRestore(key: string, force = false) {
-    const operation = sha256Hex(key);
-    await this.ctx.storage.transaction(async (storage) => {
-      const owner = await storage.get<string>("restoreOwner");
-      if (!force && owner !== operation)
-        throw new Error("This operation does not own the restoration pause.");
-      await storage.delete("restoreOwner");
-      await storage.delete("restorePaused");
-    });
-  }
   private async health() {
     const response = await this.containerFetch("http://container/healthz");
     const health = (await response.json()) as {
       ok?: unknown;
+      version?: unknown;
       busy?: unknown;
       nextWakeUp?: unknown;
     };
+    const problem = versionProblem(health.version);
+    if (problem) createLogger("controller").error(problem);
     const validWake =
       health.nextWakeUp === null ||
       (typeof health.nextWakeUp === "number" &&
@@ -282,15 +244,10 @@ export class QuasoContainer extends Container<Env> {
   }
   private async armWake(at: number | null) {
     this.deleteSchedules("wake");
-    if (await this.restorePaused()) return;
     if (at !== null) await this.schedule(new Date(Math.max(at, Date.now() + 1000)), "wake");
   }
   override async onActivityExpired() {
-    if (await this.restorePaused()) {
-      this.deleteSchedules("wake");
-      await this.stop();
-      return;
-    }
+    if (this.paused()) return await this.stop();
     try {
       const health = await this.health();
       const dueWork = health.nextWakeUp !== null && health.nextWakeUp <= Date.now() + 1000;
@@ -308,10 +265,7 @@ export class QuasoContainer extends Container<Env> {
     }
   }
   async wake() {
-    if (await this.restorePaused()) {
-      this.deleteSchedules("wake");
-      return;
-    }
+    if (this.paused()) return;
     try {
       const health = await this.health();
       const dueWork = health.nextWakeUp !== null && health.nextWakeUp <= Date.now() + 1000;
