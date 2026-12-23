@@ -187,6 +187,8 @@
 }
 
 .pane-panel {
+  /* Contains the hidden labels in long strings, which would otherwise lengthen the page. */
+  position: relative;
   overflow-y: auto;
   background: var(--bg);
 }
