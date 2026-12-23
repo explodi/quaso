@@ -12,7 +12,7 @@
     "quaso": "node --env-file=.env.quaso node_modules/@quaso-i18n/cli/quaso.mjs"
   },
   "devDependencies": {
-    "@quaso-i18n/cli": "1.0.0-rc.2.main.g295b2b5",
+    "@quaso-i18n/cli": "1.0.118",
     "vite": "8.4.5"
   },
   "engines": {
