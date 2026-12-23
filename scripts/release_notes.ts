@@ -16,7 +16,7 @@ export interface Commit {
 
 export function releaseNotes(commits: Commit[]): string {
   return commits
-    .map(({ title, description }) => ({ title, text: withoutComments(description) }))
+    .map(({ title, description }) => ({ title, text: unwrap(withoutComments(description)) }))
     .filter(({ text }) => text !== "")
     .map(({ title, text }) => `## ${title}\n\n${text}`)
     .join("\n\n");
@@ -25,6 +25,27 @@ export function releaseNotes(commits: Commit[]): string {
 /** Removes HTML comments, such as the pull request template that nobody replaced. */
 function withoutComments(markdown: string): string {
   return markdown.replace(/<!--[\s\S]*?-->/g, "").trim();
+}
+
+const CODE_BLOCK = /(^ *```[\s\S]*?^ *```)/m;
+const LINE_THAT_ENDS_ITSELF = /^ *(#|\||$)/;
+const LINE_THAT_STARTS_A_BLOCK = /^ *([-*+] |\d+[.)] |#|>|\||$)/;
+
+/** GitHub wraps the messages of squashed commits, but shows each line break on a release's page. */
+function unwrap(markdown: string): string {
+  return markdown
+    .split(CODE_BLOCK)
+    .map((part) => (CODE_BLOCK.test(part) ? part : joinWrappedLines(part)))
+    .join("");
+}
+
+function joinWrappedLines(text: string): string {
+  return text.split("\n").reduce((joined, line) => {
+    const previousLine = joined.slice(joined.lastIndexOf("\n") + 1);
+    const startsNewLine =
+      LINE_THAT_ENDS_ITSELF.test(previousLine) || LINE_THAT_STARTS_A_BLOCK.test(line);
+    return startsNewLine ? `${joined}\n${line}` : `${joined} ${line.trimStart()}`;
+  });
 }
 
 function git(...args: string[]): string {
