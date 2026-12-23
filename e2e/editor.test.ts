@@ -442,3 +442,38 @@ browserTest(
     expect(await text(page, ".markdown-preview li")).toBe("Bring Weizen mit.");
   },
 );
+
+const LONG_SELECT = `{need, select, ${Array.from({ length: 60 }, (_, index) => `case${index} {Text ${index}}`).join(" ")} other {Text}}`;
+
+browserTest(
+  "a long string scrolls inside its pane, never the page",
+  {
+    prepare: async (service) => {
+      await service.updateSettings(SYSTEM, {
+        syntax: { prefix: "{{", suffix: "}}", icu: true },
+      });
+      await service.upload(SYSTEM, {
+        sourceLanguage: "en",
+        languages: ["es"],
+        files: [
+          {
+            path: "news.json",
+            repoPath: "en/news.json",
+            content: JSON.stringify({ story: LONG_SELECT }),
+          },
+        ],
+      });
+    },
+  },
+  async ({ server, browser }) => {
+    const { page } = await openTab(browser, server, "/translate/es");
+    await waitForPanel(page, "story");
+    const pane = await page.$eval(".pane-panel", (element) => ({
+      content: element.scrollHeight,
+      visible: element.clientHeight,
+    }));
+    expect(pane.content).toBeGreaterThan(pane.visible);
+    const pageHeight = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(pageHeight).toBe(await page.evaluate(() => innerHeight));
+  },
+);
