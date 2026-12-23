@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Every pull request, and every push to main (called by release.yml): `npm run check`, the website and
-# server builds, the sample game, the browser tests, and the CLI on every supported system.
+# server builds, the sample game, the browser tests, and the CLI on Linux and Windows. macos.yml has
+# the CLI on macOS.
 name: CI
 
 on:
@@ -88,7 +89,7 @@ jobs:
       - run: npm run e2e
 
   cli:
-    # The CLI's bundle on every system, against a development server. Quaso supports the current
+    # The CLI's bundle on Linux and Windows, against a development server. Quaso supports the current
     # LTS version of Node. Branch protection requires these checks by their names.
     name: CLI (${{ matrix.os }}, node 26)
     runs-on: ${{ matrix.os }}
@@ -96,7 +97,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
