@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 import type { Fetch } from "@quaso/core";
 /**
- * The HTTP client (design §5.11, S4.3): JSON over `fetch`, with the API key, a User-Agent,
+ * The HTTP client: JSON over `fetch`, with the API key, a User-Agent,
  * timeouts, and retries with exponential backoff and jitter. The API's errors become
- * `CliError`s with the design's exit codes.
+ * `CliError`s with the CLI's exit codes.
  */
 import { API_BASE, type ApiErrorBody, type ErrorDetail } from "@quaso/core";
 import { CliError, EXIT, type ExitCode, type Problem } from "./errors.ts";
@@ -35,7 +35,7 @@ export const MAX_WAKE_MS = 3 * 60_000;
 export type RetryPolicy = "safe" | "idempotent" | "once";
 
 export interface ClientOptions {
-  /** The instance, such as `https://translate.yourgame.com`, without a trailing slash. */
+  /** The instance, such as `https://translate.example.com`, without a trailing slash. */
   baseUrl: string;
   apiKey: string;
   fetch?: Fetch;
@@ -273,7 +273,7 @@ function retrying(failure: CliError, delay: number, attempt: number): string {
 }
 
 /**
- * The exit code for an API error (design §5.10): 2 for bad requests (including what the
+ * The exit code for an API error: 2 for bad requests (including what the
  * instance doesn't have, and requests too large for it), 3 for authentication and
  * permissions, 4 when the server is unavailable (5xx, rate limits: safe to retry), 5 for
  * invalid source files, 6 for values the checks refused, 1 for anything else.

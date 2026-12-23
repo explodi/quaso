@@ -118,7 +118,7 @@ export function CommentsPanel({ detail }: { detail: StringDetail }) {
           <TextField label="Comment" value={body} onChange={setBody} maxLength={4000} />
           <Label className="check-label">
             <Checkbox checked={sourceIssue} onChange={(e) => setSourceIssue(e.target.checked)} />
-            Problem in the English
+            Problem in the source text
           </Label>
           {!canComment && (
             <p className="muted">
@@ -171,7 +171,7 @@ export function Comment({
           {formatDateTime(comment.createdAt)}
         </time>
       </div>
-      {comment.sourceIssue && <p className="source-issue-label">Problem in the English</p>}
+      {comment.sourceIssue && <p className="source-issue-label">Problem in the source text</p>}
       <p className="community-text">{comment.body}</p>
       {comment.resolvedAt !== null && (
         <p className="muted small">

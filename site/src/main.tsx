@@ -2,7 +2,7 @@
 /**
  * The development server's entry point (`npm run site`): renders the landing page in the
  * browser, with hot reloading. The published site doesn't use it: build.ts pre-renders the
- * same components to static HTML, without JavaScript.
+ * same components to static HTML.
  */
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -12,8 +12,8 @@ import { HOME } from "./paths.ts";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Shell page={HOME} section="home">
-      <Landing page={HOME} />
+    <Shell page={HOME} section="home" site={{}}>
+      <Landing page={HOME} site={{}} />
     </Shell>
   </StrictMode>,
 );

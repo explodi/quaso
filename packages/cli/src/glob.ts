@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Walking folders with a glob (design §5.10; the patterns are core's `globToRegExp`).
+ * Walking folders with a glob (the patterns are core's `globToRegExp`).
  * Walking skips `node_modules`, folders whose name starts with a dot, and symbolic links
  * to folders (which could loop). Links to files are listed, so that reading one is a clear
  * error (`readProjectText`). Results are sorted, so every machine sends the same order.

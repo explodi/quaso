@@ -24,8 +24,11 @@ export function planUploadSettings(
   if (request.settings === undefined) return { settings: current, changed: [] };
   // A partial upload reads only some strings, so it can't run the checks a new syntax needs.
   if (request.partial) throw badRequest("An upload of some files can't change the settings.");
-  const { languages: _languages, ...project } = request.settings;
-  const { next } = planSettingsChange(current, project);
+  const { languages: _languages, syntax, ...project } = request.settings;
+  const { next } = planSettingsChange(current, {
+    ...project,
+    syntax: syntax && { ...current.syntax, ...syntax },
+  });
   const changed = changedPaths(current, next, "");
   return { settings: changed.length === 0 ? current : next, changed };
 }

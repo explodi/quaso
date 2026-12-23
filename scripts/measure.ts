@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Measurements for S3.6 (design §5.12): run against a deployed instance, such as Cloudflare
- * staging, or a VM with Cloudflare storage, and paste the tables into the implementation
- * notes.
+ * Times a deployed instance from the outside and prints the results as tables.
  *
  *   node scripts/measure.ts --url https://staging.translate.yourgame.com \
  *     --key qso_… [--requests 50] [--cold-starts 3 --sleep 660] [--json]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Output (design §5.10, CLI-4, S4.9): results on stdout, logs and progress on stderr.
+ * Output: results on stdout, logs and progress on stderr.
  * Colours only on a terminal, never with `NO_COLOR` or `--json`. With `--json`, stdout gets
  * exactly one JSON document.
  */
@@ -46,6 +46,8 @@ export interface Styles {
   cyan: Style;
 }
 
+const LOG_PROGRESS_EVERY_MS = 10_000;
+
 const plain: Style = (text) => text;
 const PLAIN: Styles = {
   bold: plain,
@@ -87,11 +89,16 @@ export class Output {
   readonly err: Styles;
   readonly #stdout: Stream;
   readonly #stderr: Stream;
+  readonly #stderrIsTerminal: boolean;
+  /** Whether the last line on the terminal is progress, which the next one replaces. */
+  #progressShown = false;
+  #progressLoggedAt = Date.now();
 
   constructor(options: { stdout: Stream; stderr: Stream; env: Env; json: boolean }) {
     this.json = options.json;
     this.#stdout = options.stdout;
     this.#stderr = options.stderr;
+    this.#stderrIsTerminal = options.stderr.isTTY === true && options.env.TERM !== "dumb";
     this.out = useColour(options.stdout, options.env, options.json) ? COLOURS : PLAIN;
     this.err = useColour(options.stderr, options.env, options.json) ? COLOURS : PLAIN;
   }
@@ -99,20 +106,41 @@ export class Output {
   /** A line of the result, on stdout. Never with `--json`: commands render only in text mode. */
   print(line = ""): void {
     if (this.json) throw new Error("print() with --json");
+    this.#endProgress();
     write(this.#stdout, `${line}\n`);
   }
 
   /** Progress and information, on stderr. */
   info(message: string): void {
+    this.#endProgress();
     write(this.#stderr, `${message}\n`);
   }
 
+  /** How far a long run is, on stderr: a line that moves on a terminal, one now and then in a log. */
+  progress(message: string): void {
+    if (!this.#stderrIsTerminal) {
+      const isTooSoon = Date.now() - this.#progressLoggedAt < LOG_PROGRESS_EVERY_MS;
+      if (isTooSoon) return;
+      this.#progressLoggedAt = Date.now();
+      return this.info(message);
+    }
+    write(this.#stderr, `\r\x1b[K${message}`);
+    this.#progressShown = true;
+  }
+
+  #endProgress(): void {
+    if (this.#progressShown) write(this.#stderr, "\n");
+    this.#progressShown = false;
+  }
+
   warn(message: string): void {
+    this.#endProgress();
     write(this.#stderr, `${this.err.yellow("warning:")} ${message}\n`);
   }
 
   /** An error and its details and hint, on stderr. */
   error(error: CliError): void {
+    this.#endProgress();
     const lines = [`${this.err.red("error:")} ${error.message}`];
     // Details that only repeat the message's language or field add nothing here.
     const details = error.details.filter((detail) => detail.message !== "" || detail.file);
@@ -128,11 +156,13 @@ export class Output {
 
   /** Text for stderr as is (such as a stack trace). */
   raw(text: string): void {
+    this.#endProgress();
     write(this.#stderr, text.endsWith("\n") ? text : `${text}\n`);
   }
 
   /** The one JSON document of `--json`. */
   document(document: JsonDocument): void {
+    this.#endProgress();
     write(this.#stdout, `${JSON.stringify(document, null, 2)}\n`);
   }
 }
@@ -173,7 +203,7 @@ export function errorDocument(command: string, error: CliError): JsonDocument {
 }
 
 /**
- * A problem in the design's format:
+ * A problem on one line:
  * `src/locales/pl/common.json › inventory.itemCount (pl): placeholder {{total}} is missing`,
  * with `:line:column` after the file when known.
  */

@@ -6,7 +6,7 @@ import { can as serviceCan } from "../../../service/src/permissions.ts";
 import { type Action, ACTIONS, can } from "./permissions.ts";
 
 /**
- * The table of design §5.8, one row per action: who may do it. As in the service,
+ * The table of permissions, one row per action: who may do it. As in the service,
  * administrators may do everything but volunteer, and managers may also suggest (to ask for
  * a second opinion); both edit directly, so the editor offers them Save rather than Suggest.
  */

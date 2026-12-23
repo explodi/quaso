@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The `jobs` table (design §5.6): rows, their `JobInfo`, and the small writes every part of
+ * The `jobs` table: rows, their `JobInfo`, and the small writes every part of
  * the job runner shares (progress, tokens, finishing, the activity feed).
  */
 import type { JobFailure, JobInfo, JobScope, JobStatus, JobNote } from "@quaso/core";

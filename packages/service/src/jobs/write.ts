@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** Guarded batch results preserve edits made while the provider was running (LLM-4, STR-4). */
+/** Guarded batch results preserve edits made while the provider was running. */
 import {
   meaningWarnings,
   type MeaningNote,

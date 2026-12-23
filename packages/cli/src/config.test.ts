@@ -253,7 +253,7 @@ test("parseConfig refuses an argument's key glob that can't be compiled", () => 
   expect(problems.map((problem) => problem.key)).toStrictEqual(["arguments[0].keys[0]"]);
 });
 
-// Regression (CLI-5): translations written inside the source glob were uploaded as English.
+// Regression: translations written inside the source glob were uploaded as English.
 test("parseConfig refuses translation patterns that write into a source glob", () => {
   const inside = parseConfig(
     text({
@@ -430,6 +430,11 @@ test("parseConfig: settings take the instance's names, and unknown ones are refu
   expect(valid.problems).toStrictEqual([]);
   const invalid = parseConfig(text({ ...CONFIG, settings: { llm: { modle: "x" } } }));
   expect(invalid.problems.map((problem) => problem.key)).toStrictEqual(["settings.llm.modle"]);
+});
+
+test("parseConfig: ICU MessageFormat needs only its own setting", () => {
+  const { problems } = parseConfig(text({ ...CONFIG, settings: { syntax: { icu: true } } }));
+  expect(problems).toStrictEqual([]);
 });
 
 test("parseConfig: settings.languages may only name the config's languages", () => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { Fetch } from "@quaso/core";
 /**
- * The server's side of accounts (design §5.8, §8; Sprint 6): the session cookie, the
+ * The server's side of accounts: the session cookie, the
  * `Origin` check, rate limits, the optional human check and email service, the OAuth and
  * development sign-in routes, and the helpers the account routes share. `createApp` builds
  * one per app; nothing about a request is kept in module-level variables.
@@ -11,12 +11,12 @@ import { type Actor, type Logger, type ServiceApi, SYSTEM } from "@quaso/service
 import type { Config } from "./config.ts";
 import { type EmailKind, linkEmail } from "./email.ts";
 import type { Handler } from "./http/context.ts";
+import { isLocalHost } from "./http/host.ts";
 import { json } from "./http/response.ts";
 import { createHumanCheck, type HumanCheck } from "./human_check.ts";
 import { oauthRoutes } from "./oauth.ts";
 import { RATE_RULES, RateLimiter } from "./rate_limit.ts";
 import { insecureLocal, type Session, SessionCookies, Signer } from "./sessions.ts";
-import { setupKeyConfigured } from "./setup_key.ts";
 
 export interface AccountsOptions {
   config: Config;
@@ -54,6 +54,7 @@ export class Accounts {
   readonly humanCheck: HumanCheck;
   readonly #options: AccountsOptions;
   readonly #secure: boolean;
+  readonly #hasPublicAddress: boolean;
   readonly #origins: Set<string>;
 
   constructor(options: AccountsOptions) {
@@ -62,7 +63,8 @@ export class Accounts {
     this.config = config;
     this.service = service;
     this.log = log;
-    this.#secure = !insecureLocal(config.publicUrl);
+    this.#secure = config.publicUrl.startsWith("https:");
+    this.#hasPublicAddress = !insecureLocal(config.publicUrl);
     this.sessions = new SessionCookies({
       secretKey: options.secretKey,
       secure: this.#secure,
@@ -108,9 +110,21 @@ export class Accounts {
   }
 
   /**
-   * CSRF (design §8): a state-changing request that carries the session cookie must come
+   * DNS rebinding: any website can point its own domain at a private server, then read what
+   * answers as if it were its own. So a server on a private address only answers to
+   * addresses and local names.
+   */
+  hostAllowed(request: Request): boolean {
+    const host = request.headers.get("Host");
+    const isPrivate = isLocalHost(new URL(this.config.publicUrl).host);
+    return !isPrivate || host === null || isLocalHost(host);
+  }
+
+  /**
+   * CSRF: a state-changing request that carries the session cookie must come
    * from the website: its `Origin` (or `Referer`) is `PUBLIC_URL` or in `CORS_ORIGINS`;
-   * in development, any local address. A browser's request from another site is refused
+   * without a public address, the one the request was sent to; in development, any local
+   * address. A browser's request from another site is refused
    * even without the cookie, so no site can sign a visitor in to an account of its choice;
    * so is `Origin: null` (sandboxed frames, `data:` pages, cross-site redirects), unless
    * the `Referer` is allowed. Requests with an API key, and those with neither `Origin` nor
@@ -128,6 +142,9 @@ export class Accounts {
     }
     if (origin === null) return false;
     if (this.#origins.has(origin)) return true;
+    // Only http: behind an https proxy, PUBLIC_URL is needed to make the cookie Secure.
+    const ownOrigin = `http://${request.headers.get("Host")}`;
+    if (!this.#hasPublicAddress && origin === ownOrigin) return true;
     return this.config.dev && insecureLocal(origin);
   }
 
@@ -161,7 +178,7 @@ export class Accounts {
 
   /**
    * A signed-in person's password, checked to change the account or delete it: per IP
-   * address, and per account as sign-ins are (design §5.8), so a stolen session can't guess
+   * address, and per account as sign-ins are, so a stolen session can't guess
    * it faster than a sign-in form.
    */
   limitPasswordCheck(ip: string | null, actor: Actor): void {
@@ -186,7 +203,6 @@ export class Accounts {
     return {
       user,
       setupRequired,
-      setupKeyConfigured: setupRequired && setupKeyConfigured(this.config),
       dev: this.config.dev,
       providers: {
         github: this.config.github !== null,
@@ -216,7 +232,7 @@ export class Accounts {
   /**
    * Emails a link to the account with this address, if there is one (`to` is what the
    * request said), without waiting for the service or the email API: the answer takes as
-   * long either way, so it never tells whether an address has an account (S6.4). Failures
+   * long either way, so it never tells whether an address has an account. Failures
    * are logged.
    */
   emailLink(kind: EmailKind, to: string): void {

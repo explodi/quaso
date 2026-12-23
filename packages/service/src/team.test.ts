@@ -15,7 +15,7 @@ async function rejectsWith(promise: Promise<unknown>, code: string) {
   return error;
 }
 
-test("team: a volunteer asks, and an administrator approves with language limits (ROLE-1)", async () => {
+test("team: a volunteer asks, and an administrator approves with language limits", async () => {
   using instance = await projectService();
   const { service, admin, clock } = instance;
   const ada = await signUp(instance, "ada@example.com", "Ada");
@@ -108,7 +108,7 @@ test("team: an approval defaults to the languages asked for; a rejection can ask
   await service.requestVolunteer(bob.actor, { languages: ["de"], message: "" });
   const rejected = await service.reviewVolunteer(admin, { userId: bob.user.id, approve: false });
   expect([rejected.role, rejected.volunteerRequest?.status]).toStrictEqual(["none", "rejected"]);
-  // The activity feed is public: a refusal isn't in it (design §8).
+  // The activity feed is public: a refusal isn't in it.
   expect((await service.getActivity(ANONYMOUS, {})).items.map((i) => i.type)).toStrictEqual([
     "upload",
   ]);

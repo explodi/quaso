@@ -2,7 +2,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import * as fs from "node:fs/promises";
 /**
- * `npm run dev` (design §5.13): the development server with the demo project.
+ * `npm run dev`: the development server with the demo project.
  *
  * 1. Creates `.quaso/` (with `--reset`, deletes it first) and seeds the demo project on the
  *    first run (`quaso seed-dev`).
@@ -142,7 +142,7 @@ if (import.meta.main) {
     if (key) {
       console.log("  The development API key (upload scope), for the CLI:");
       console.log(
-        `    QUASO_HOSTNAME=http://localhost:${PORT} QUASO_API_KEY=${key} npm run cli status\n`,
+        `    QUASO_HOSTNAME=http://localhost:${PORT} QUASO_API_KEY=${key} npm run cli -- status\n`,
       );
     }
   });

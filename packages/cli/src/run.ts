@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: MIT
-import type { Fetch } from "@quaso/core";
 /**
  * The CLI's entry point as a function: parses the arguments, runs the command, prints its
  * result (or one JSON document with `--json`) and returns the exit code. It asks a question
@@ -10,9 +9,10 @@ import { stat } from "node:fs/promises";
 import { createInterface } from "node:readline/promises";
 import { resolve } from "node:path";
 import process from "node:process";
+import type { Fetch } from "@quaso/core";
 import { editDistance, flag, option, parseArgs, type ParsedArgs } from "./args.ts";
 import { type Command, type Confirm, Context } from "./context.ts";
-import type { ProviderFactory } from "./local.ts";
+import type { ProviderFactory } from "./local_instance.ts";
 import { CliError, EXIT, type ExitCode, usageError } from "./errors.ts";
 import { commandHelp, generalHelp, helpJson } from "./help.ts";
 import { type Env, errorDocument, Output, resultDocument, type Stream } from "./output.ts";
@@ -27,18 +27,15 @@ import { convertToIcu } from "./commands/convert.ts";
 
 export const COMMANDS: readonly Command[] = [
   init,
-  upload,
-  download,
   translate,
   status,
+  upload,
+  download,
   importCommand,
   convertToIcu,
 ];
 
 const byName = new Map(COMMANDS.map((command) => [command.name, command]));
-
-/** Commands of the design that later versions add. */
-const LATER: Record<string, string> = {};
 
 export interface RunOptions {
   /** Default: the process's current folder. */
@@ -82,12 +79,9 @@ export async function run(argv: readonly string[], options: RunOptions = {}): Pr
     if (flag(args, "version") && !flag(args, "help")) return version(out);
     if (name === null) {
       if (flag(args, "help")) return help(out, null);
-      throw usageError(
-        "Which command? quaso upload, download, translate, status, import or init.",
-        {
-          hint: "Run quaso --help for the commands.",
-        },
-      );
+      throw usageError("Which command? Start with quaso init, then quaso translate.", {
+        hint: "Run quaso --help for the commands.",
+      });
     }
     if (name === "help") {
       const topic = args.positionals[0];
@@ -196,7 +190,6 @@ function version(out: Output): ExitCode {
 }
 
 function unknownCommand(name: string): CliError {
-  if (LATER[name]) return usageError(LATER[name], { code: "unknown_command" });
   const names = [...byName.keys(), "help", "version"];
   const close = names.find((candidate) => editDistance(name, candidate) <= 2);
   return usageError(`Unknown command ${name}.`, {

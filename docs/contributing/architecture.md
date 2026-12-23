@@ -1,242 +1,172 @@
 # Architecture
 
-This page explains how Quaso is built, for people who want to change it. For how to set up a
-development environment, see [development setup](README.md).
-
-## One application, one database, one game
-
-Each Quaso instance serves one project with an HTTP API at `/api/v1` and a React website. The
-service runs in a Node server and stores project records in SQLite, either locally or through
-Cloudflare D1. Published files and backups use separate object storage. For several games, run one
-instance per game.
+This page explains how Quaso is built, for people who want to change it. A Quaso server holds one game: one
+application, one database and one HTTP API. For several games, run one server for each.
 
 ```text
- CLI (Node)                   Browsers
-       │  API key                 │  session cookie
-       ▼                          ▼
+ CLI (Node.js)                 Browsers
+       │  API key                  │  session cookie
+       ▼                           ▼
 ┌──────────────────────────────────────────────┐
-│ server (Node): website files + HTTP API     │
+│ server: website files and HTTP API           │
 └──────────────────────┬───────────────────────┘
                        │ direct call
                        ▼
 ┌──────────────────────────────────────────────┐
 │ service: the logic and the data, in SQLite   │
-│  local storage: a SQLite file                │
-│  Cloudflare storage: D1 + R2 objects         │
+│   on one computer: a SQLite file and folders │
+│   on Cloudflare: D1 and R2                   │
 └──────────────────────┬───────────────────────┘
                        ▼
-                   Gemini API
+             Gemini or Anthropic API
 ```
 
-The diagram shows the local request path. On Cloudflare, a Worker serves the website and
-published files, caches public API reads, and forwards server requests to the server's container.
-The website can load while the container wakes. See [Cloudflare development](cloudflare.md).
+Without a server, the CLI contains the service too. `quaso translate` runs the same code on a database in
+memory, and writes the result to your files.
 
-The packages divide the work as follows:
+## Packages
 
-- **The website** (`packages/web`) is a static React app. It only talks to the HTTP API, so anything
-  it does can also be scripted.
-- **The design system** (`packages/design-system`) supplies shared React base components, themes,
-  typography and assets to the app and public project website (`site`). Consumers import
-  `@quaso/design-system`; the package does not import the app, its router, or domain types.
-  See the [design-system guide](design-system.md) for component and styling conventions.
-- **The server** (`packages/server`) serves the website's files and the API. It authenticates people
-  and API keys, validates requests, and calls the service. It uses Node's built-ins and web APIs:
-  `node:http` behind a small fetch-style `serve()` (`src/http/serve.ts`), `URLPattern` routes,
-  `node:sqlite` and Web Crypto.
-- **The service** (`packages/service`) holds the logic and the data: files, strings, translations,
-  suggestions, history, translation and quality jobs, people, roles, sessions, and API keys.
-- **core** (`packages/core`) is source-file parsing, plural rules,
-  file output, and quality checks for i18next JSON and whole-file Markdown. The service, the website and the CLI all use it, to keep format and quality rules consistent. The service also checks permissions, current
-  settings, and revisions; it can reject a request that passed the editor's local checks.
-- **The CLI** (`packages/cli`) talks only to the API. It never runs git.
+- **Core** (`packages/core`) reads and writes files, and holds the plural rules and quality checks. The
+  service, the website and the CLI all use it, so they follow the same rules.
+- **Service** (`packages/service`) holds the logic and the data: files, strings, translations, history, jobs,
+  people and API keys. It checks permissions next to the data.
+- **Server** (`packages/server`) serves the website and the API. It signs people in, checks requests and calls
+  the service. It uses only what Node.js includes, such as `node:http` and `node:sqlite`.
+- **Website** (`packages/web`) is a React application. It talks only to the HTTP API, so a script can do
+  everything that it does.
+- **Design system** (`packages/design-system`) holds the shared React components. See
+  [Design system](design-system.md).
+- **CLI** (`packages/cli`) reads and writes the files of a repository. It never runs Git.
+- **Cloudflare** (`packages/cloudflare`) runs the server on Cloudflare. See [Cloudflare](cloudflare.md).
 
-## Two places for the data
+## Storage
 
-Both deployments run the same service code inside the Node server. Storage and request handling
-differ:
+The same service code runs in two places:
 
-| Storage         | Where the server runs                         | The database                                       | Files and backups |
-| --------------- | --------------------------------------------- | -------------------------------------------------- | ----------------- |
-| Local (default) | Docker, a VM, or `npm run dev`                | one SQLite file, `quaso.sqlite` in the data folder | the data folder   |
-| Cloudflare      | a Cloudflare Container, behind a small Worker | a D1 database                                      | an R2 bucket      |
+| Where                 | Server                                 | Database                          | Files and backups |
+| --------------------- | -------------------------------------- | --------------------------------- | ----------------- |
+| Your computer or a VM | Docker, or `npm run dev`               | `quaso.sqlite` in the data folder | The data folder   |
+| Cloudflare            | A Cloudflare container behind a Worker | D1                                | R2                |
 
-In the Cloudflare container, the server reaches D1 and R2 through two private outbound hosts,
-`d1.quaso.internal` and `r2.quaso.internal`, which the container controller handles with the
-Worker's bindings. See [working on the Cloudflare package](cloudflare.md).
+On Cloudflare, the Worker serves the website and the published files itself. It keeps public API answers for a
+short time, and sends other requests to the container.
 
 ### Ports
 
-The service's main logic uses standard web APIs and small interfaces called **ports**. Adapters
-implement these ports for each storage mode:
+The service reaches its surroundings through three interfaces, called **ports**:
 
-- `Sql` (`packages/service/src/ports.ts`): read statements in one consistent snapshot, commit a
-  batch of writes against the revision it read, and apply a migration. On `node:sqlite` with local
-  storage, and on D1 in the Cloudflare container.
-- `Store`: private objects for published file versions and backups. The data folder with local
-  storage, R2 on Cloudflare.
-- `Scheduler`: wake the service up later, for LLM jobs and backups. A timer in the server; on
-  Cloudflare the container controller also wakes a sleeping container when work is due.
+- `Sql` reads the database in one consistent state, and saves a group of changes in one step.
+- `Store` keeps published files and backups.
+- `Scheduler` wakes the service up later, for jobs and backups.
 
-This is why `core` and the main `service` logic use standard web APIs. They do not import `node:`, `npm:` or other
-runtime-specific modules outside tests. CI checks it.
+The ports are in `packages/service/src/ports.ts`. Because of them, `core` and the main code of `service` need
+nothing from Node.js.
 
 ### One writer at a time
 
-Every operation (an upload, an approval, an LLM result) reads the database at one revision, decides
-its writes, and commits them as one batch guarded by that revision (`packages/service/src/write.ts`).
-Writes through the same `Sql` take turns: each read-decide-commit waits for the one before it
-(`withRetries`). The service sends every request's writes through one `Sql`, so a translator's
-saves sent together, their LLM suggestions and a running job queue instead of racing. A write
-must not start another through the same `Sql`, since it would wait for itself; a commit hook
-writes through the `Sql` it wraps. The revision guard catches writers that don't share the `Sql`:
-if another commit landed in between, the batch aborts before changing anything, and the operation
-reads again and retries; after four tries it answers that the project is busy. Each successful batch is atomic: all its writes commit together. Reads don't
-wait for a turn. While the service waits for Gemini, it keeps serving other requests.
+Every change follows the same steps (`packages/service/src/write.ts`):
+
+1. Read the database at one revision, which is a number that grows with each change.
+2. Decide what to write.
+3. Save everything in one step, only if the revision is still the same.
+
+Changes that use the same `Sql` wait for each other. A change must therefore not start a second one
+through the same `Sql`, because it would wait for itself. If another process saved something in between, the
+service starts again. After four tries, it answers that the project is busy.
+
+Reads do not wait. While the service waits for an LLM, it answers other requests.
 
 ### The cache
 
-Some reads cover the whole project, such as its progress (every string and translation), and
-the editor asks for them every few seconds. The service keeps their results in memory
-(`packages/service/src/cache.ts`), under keys that hold the project revision:
-`["progress", 41, model, "es"]`. A request reads only the revision (one row); while it stays the
-same, the answer comes from memory. Every write raises the revision, so the next request uses a
-new key and the old entry ages out. Nothing is ever invalidated by hand.
+Some reads cover the whole project, such as its progress. The service keeps their results in memory
+(`packages/service/src/cache.ts`). The name of each entry contains the revision, so after the next change
+nobody asks for the entry again.
 
-That holds only if nothing changes what a key names without raising the revision. Commits raise
-it; the contextual-check refresh, which writes outside a commit, raises it in the same batch; a
-restore raises it rather than taking the backup's. Anything cached must depend only on data that
-changes with the revision, and on what else is in its key.
+This works only if everything in an entry depends on the revision or on its name. A change that is not saved
+through the normal path must raise the revision itself. An entry lives for five minutes at most, and the cache
+uses up to 32 MB.
 
-The cache has a memory budget (32 MB, sizes estimated) and evicts expired entries first, then the
-least recently used; every entry has a time to live (five minutes by default), which also bounds
-how long a change made outside Quaso, such as editing the database by hand, could go unseen.
-Requests for a key while it loads share that one load; a failed load isn't kept; values are
-frozen, since every caller shares them.
+### Checks that compare strings
 
-### Contextual checks
+Two quality checks compare translations with each other: the same translation for two different source texts,
+and different translations for one source text. The service stores their results
+(`packages/service/src/contextual_checks.ts`).
 
-Duplicates (two keys of a file with the same translation but different English) and consistency
-(the same English translated differently) compare translations with each other, so they're
-stored per translation and refreshed after the commit that changes one
-(`packages/service/src/contextual_checks.ts`). A commit that writes strings or files (an upload,
-a rename) checks every translation again. One that writes only translations checks again only
-what it can affect: the translations of each changed string's file and language, and those with
-the same English in that language. A `meta` checkpoint holds the newest history row the stored
-checks reflect; every translation change writes history in its commit, so the history after the
-checkpoint lists every change since. Without a checkpoint, such as after a restore, which deletes
-it, the refresh checks everything.
+After an upload, it checks everything again. After an edit, it checks only the strings that the edit can
+affect. It finds them in the history, from the last row that it has already checked.
 
-## The data model
+## Data
 
-The service keeps these records and states:
+- A **string** is one key in a source file. The file and the key identify it, never its text. A Markdown
+  document is one string with an empty key. Plural forms such as `coins_one` and `coins_other` are one string.
+- A **translation** is the current text of a string in one language. It is green (translated) or blue
+  (proofread).
+- A translation is **outdated** if it was made for an older source text. It stores the hash of the text that
+  it was made for.
+- A **suggestion** waits for a review. Downloads never contain it.
+- The **history** records every change to a translation, in the same step as the change.
 
-- A **string** is a key in a source-language file, identified by its file and key path, never by its
-  text. A Markdown document uses one string with an empty key path; the file identifies it. Plural groups (`coins_one`, `coins_other`) are one string with a form per plural category.
-- A **translation** is the current accepted text of one string in one language, with its colour:
-  green (awaiting review) or blue (marked as proofread). Imports can set either state. No translation means red. Downloads use accepted translations, with source fallback or omission according to export options.
-  Pending suggestions never supply exported text.
-- A translation is **outdated** when the source text changed after it was made: it remembers the
-  hash of the source it was made for.
-- **Suggestions** are pending changes from volunteers. Downloads never read them.
-- **Proofread translations** set aside: a blue translation replaced after its source changed, kept
-  by the source hash it was proofread for. An upload that brings that source back restores it.
-- **History** records accepted translation changes in the same transaction as each change.
-- **Uploads delete nothing.** Removed keys and files are hidden, and come back with their
-  translations. Retention rules for old published file versions do not remove these source records.
+**An upload deletes nothing.** Removed keys and files are hidden, and come back with their translations. When a
+job replaces an outdated blue translation, the service keeps the old one. It returns if the old source
+text returns.
 
-Every change to a translation goes through one function in the service, which enforces the rules
-(for example, the LLM never overwrites a blue translation), writes history and raises the project's
-revision.
+All changes to a translation go through one function in the service. It applies the rules, such as: a job never
+replaces a blue translation of the current source text.
 
 ## Files
 
-`core` reads JSON with a parser that preserves order: it keeps key order (even for keys like
-`"10"`), rejects duplicate keys, reports line and column, and records the file's indentation and
-line endings. The renderer rebuilds each language's file from the source-language structure, in the
-same order and format. Given the same source, translations, and export options, it produces the same bytes. This
-keeps repeated downloads from causing changes in Git.
+The JSON reader in `core` keeps the order of keys, and remembers spaces and line endings. It refuses a key
+that appears twice, and gives the line and the column. A download has the same structure as the source file.
+The same data always gives the same bytes, so Git shows only real changes.
 
-Markdown files use a different path: the entire document is one value. The core removes a byte
-order mark, normalizes line endings, and removes final whitespace. Downloads add one final
-newline. Quality checks preserve the number of paragraphs, separated by blank lines, rather than
-each internal line break. The source parser does not split Markdown into headings or sentences;
-`documents.ts` reads only what the checks need: each paragraph's kind of block, the parts kept
-verbatim, and heading anchors. An LLM update of a document puts back the paragraphs whose English
-didn't change (`keepUntouchedParagraphs`), using the English the translation was made for, from
-the string's history.
-
-Repository descriptions can accompany source strings in sidecar files or fields with a configured
-suffix. They supply translation context without becoming translatable strings. Stored source
-warnings record possible ambiguity; descriptions can resolve a source's needs-context listing.
+A Markdown file stays one text. `documents.ts` reads only what the checks need: the kind of each paragraph,
+code, links and headings. When an LLM updates a document, Quaso keeps the translation of paragraphs whose
+source text did not change.
 
 ## Accounts and permissions
 
-Authentication lives at the server boundary, while authorization lives beside the data in the
-service. Passwords use PBKDF2-SHA-256 with an independent random salt per password. Changing the instance
-signing secret does not change password verification. The service stores hashed
-session IDs and API keys; the server signs short-lived session cookies and checks Origin on browser
-writes. Roles are none, contributor, manager, and administrator. Contributors and managers can be limited
-to selected languages.
-A pending volunteer request allows comments but not translation edits. An invite grants its role
-and language access when redeemed through an allowed account flow. The website's `can()`
-helpers control visible actions but never replace service checks.
+The server finds out who sends a request. The service decides what they can do, at the time of each request.
+The website hides actions with `can()`, but this never replaces the check in the service.
 
-Every signed-in user can create, list, and revoke their own API keys. Administrators can manage
-all keys. A user-created key requires both an allowed scope and the creator's current permissions;
-its language limits follow the creator too. A deleted creator makes it unusable. Keys created by
-the server command have no user owner and follow their scope alone.
+- **Passwords** are stored as PBKDF2-SHA-256 hashes, each with its own random salt.
+- **Sessions and API keys** are stored as hashes.
+- **Cookies** hold a signed token that is valid for one hour. The server trusts it without a look at the
+  database only for public reads.
+- **An API key** can do only what both its scope and the role of its owner allow. A key without an owner,
+  from the server command, follows its scope alone.
+- **An edit** by a manager becomes blue. An edit by a contributor becomes a suggestion.
+- **Two edits at the same time** never replace each other. The second person gets a conflict and sees the
+  other text.
 
-Session cookies carry a signed one-hour token. The server may trust it without a storage lookup only
-for public API reads identified by the route's access declaration. The session response itself,
-private reads, writes and OAuth flows always resolve the session through the service, so a revoked
-session cannot retain private access or link another identity. Roles are still checked beside the
-data on every action. OAuth linking checks the same session again inside the service transaction,
-closing the interval while the server exchanges the provider's authorization code.
+A password reset ends old sessions. If the email address was not verified before, the reset also removes the
+linked sign-in accounts. This stops a person who registered the address of another person.
 
-Email sign-in links require a verified account email. Password reset revokes old sessions and unused
-access links. Recovery of an unverified email also removes previously linked OAuth identities and
-marks the address verified, preventing someone who registered another person's address from keeping
-access after its owner recovers it. Verification alone does not perform account recovery.
+## Jobs
 
-A manager's direct edit becomes blue. A contributor's edit stays a suggestion until a manager
-approves it. Approval supersedes competing suggestions, and revision checks turn stale edits into
-409 conflicts rather than silent overwrites. All accepted translation changes share one write path.
+A translation job stores its progress in the database, so it continues after a restart. For each group of
+strings, the service does three things:
 
-## LLM jobs and backups
+1. It asks the LLM, and holds no lock on the database while it waits.
+2. It runs the quality checks on every answer.
+3. It checks that the source text and the translation are still the same, then saves.
 
-LLM jobs persist their scope, progress, request outcomes and next wakeup. The local scheduler uses
-timers; Cloudflare uses alarms, shared with nightly backups. Batches call the translator outside a
-transaction, then recheck source hashes, translation revisions and blue status before saving.
-Quality checks run on every result. An outdated blue string is updated like a green one, its
-proofread value set aside first. Administrators submit provider keys through Settings. The service stores them and returns only
-status and a short ending, not the saved key. Translation requests use the stored key on the server.
+LLM suggestions in the editor use the same rules and count as usage, but they save nothing. Quality jobs
+compare meanings, and suggest glossary terms and instructions. They store what they find and change no
+translation.
 
-Editor LLM drafts use a separate request path. They have the same quality rules and usage
-accounting as translation work, but do not write translations or pending suggestions. The browser
-caches drafts while the page remains open and requests upcoming strings in small batches. A
-separate model setting can serve these drafts without changing the normal job model.
+LLM keys are in the database of the server. The API never returns a full key.
 
-Optional translation memory reuses current accepted values with identical source, kind, and
-plural structure in the same language. Copied values are green and record their origin in history;
-proofread originals are unchanged. Quality jobs separately compare meaning, propose glossary
-terms, and draft language instructions. They store review findings and drafts, not replacement
-translations. Their result writes check that source, value, and relevant context are still current.
+## Backups
 
-Local storage snapshots use SQLite's backup API and run in a worker on a read-only connection.
-Pre-migration snapshots are taken before schema changes. Portable JSON exports stream table chunks
-and check the database revision, restarting when concurrent changes would mix states. Cloudflare
-streams the nightly export to R2. SQLite and JSON restores share the service import path, reject a
-used destination and migrate older schemas. Restores preserve account password hashes, clear sessions and email tokens, and keep the destination
-instance's signing secrets. Both restore formats skip the source instance's provider secrets; enter those again after restore.
-Portable JSON backups omit these secrets, but SQLite snapshots contain them and need private storage.
+A backup of a local server is a copy of its SQLite file. A backup on Cloudflare is a JSON file in R2. Quaso
+restores both formats, but only on an empty server.
 
-## Tests
+A restored server keeps its own secrets for signing, ends all sessions, and needs its LLM and email keys again.
+**A SQLite backup in the data folder contains the stored keys.** Keep it private. JSON backups do not contain
+them.
 
-Tests sit next to the code as `*.test.ts`. `npm test` runs the normal local suite using a
-fake translator. Shared cases under `packages/service/src/testing/` check storage behavior against
-local SQLite and the D1 adapter through the production storage handler. The former Durable
-Object storage service has been removed; Durable Objects still control the Cloudflare container. Cloudflare tests run separately in `workerd` with
-`npm run cf:test`.
+## Next steps
 
-See [testing](testing.md) for commands, and [Cloudflare development](cloudflare.md) for its runtime.
+- **[Testing](testing.md).** How the tests cover both kinds of storage.
+- **[Cloudflare](cloudflare.md).** The Worker, the container and D1.
+- **[Security](../security.md).** What Quaso protects, for operators.

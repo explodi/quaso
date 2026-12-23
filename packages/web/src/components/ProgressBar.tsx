@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * A progress bar (design §5.9), dithered from full to empty like the state squares: solid blue
+ * A progress bar, dithered from full to empty like the state squares: solid blue
  * for proofread words, a green checkerboard for translated words not yet proofread, sparse dots
  * for the untranslated rest. The bar is an image with a text alternative: "45% translated •
  * 10% proofread".

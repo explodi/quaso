@@ -2,9 +2,13 @@
 /* Documentation uses the same semantic colors as the product. */
 .markdown-body {
   color: var(--fg);
-  font: var(--text-md) / 1.7 var(--font);
+  font: 1.0625rem / 1.7 var(--font);
   overflow-wrap: anywhere;
   min-width: 0;
+}
+/* About 80 characters in a line. Code and tables may use the whole column. */
+.markdown-body :is(p, ul, ol, dl, blockquote, .callout) {
+  max-width: 40rem;
 }
 .markdown-body > :first-child {
   margin-top: 0;
@@ -15,7 +19,24 @@
 .markdown-body :is(h1, h2, h3, h4) {
   margin: var(--space-6) 0 var(--space-4);
   line-height: 1.15;
-  scroll-margin-top: var(--space-6);
+  scroll-margin-top: var(--space-5);
+}
+.markdown-body .heading-anchor {
+  margin-inline-start: 0.35em;
+  color: var(--fg-muted);
+}
+.markdown-body .heading-anchor:hover {
+  color: var(--link);
+}
+/* A mouse finds the link beside the heading it points at; a finger can't, so it always shows. */
+@media (hover: hover) {
+  .markdown-body .heading-anchor {
+    opacity: 0;
+  }
+  .markdown-body :is(h2, h3, h4):hover > .heading-anchor,
+  .markdown-body .heading-anchor:focus-visible {
+    opacity: 1;
+  }
 }
 .markdown-body h1 {
   font-size: var(--heading-1);
@@ -38,12 +59,55 @@
 .markdown-body li + li {
   margin-top: var(--space-1);
 }
+/* The frame stays still while the code in it scrolls, and so does its copy button. */
+.markdown-body .code-block {
+  position: relative;
+  margin: 0 0 var(--space-5);
+}
 .markdown-body pre {
+  margin: 0;
   overflow: auto;
   padding: var(--space-4);
   background: var(--surface-alt);
   border: 1px solid var(--border);
-  border-radius: var(--radius-small);
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  tab-size: 2;
+  overflow-wrap: normal;
+}
+.markdown-body .copy-button {
+  position: absolute;
+  top: 0.625rem;
+  right: 0.625rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  font: 0.75rem / 1.4 var(--mono);
+  cursor: pointer;
+}
+.markdown-body .copy-button:hover {
+  background: var(--hover);
+}
+/* Room for the copy button that src/site.ts adds, so that it never hides code. */
+@media screen and (scripting: enabled) {
+  .markdown-body pre:not(:has(> .language-text)) {
+    padding-inline-end: 5.5rem;
+  }
+}
+@media screen and (scripting: enabled) and (max-width: 36rem) {
+  .markdown-body pre:not(:has(> .language-text)) {
+    padding: 3.25rem var(--space-4) var(--space-4);
+  }
+}
+/* Code colours: a comment, a string and a name are enough to find one's way. */
+.markdown-body .shj-syn-cmnt {
+  color: var(--fg-muted);
+}
+.markdown-body .shj-syn-str {
+  color: var(--success);
+}
+.markdown-body .shj-syn-var {
+  color: var(--link);
 }
 .markdown-body pre code {
   padding: 0;
@@ -54,11 +118,17 @@
   padding-inline-start: var(--space-4);
   border-inline-start: 3px solid var(--brand);
 }
+.markdown-body .table-scroll {
+  margin: 0 0 var(--space-5);
+  overflow-x: auto;
+}
 .markdown-body table {
-  display: block;
   width: 100%;
-  overflow: auto;
+  margin: 0;
   border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  overflow-wrap: break-word;
 }
 .markdown-body th,
 .markdown-body td {
@@ -85,6 +155,41 @@
 }
 .markdown-body input[type="checkbox"] {
   accent-color: var(--primary);
+}
+
+/* Callouts from GitHub's `> [!NOTE]` quotes */
+.markdown-body .callout {
+  margin: 0 0 var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--link);
+  background: var(--surface);
+}
+.markdown-body .callout > :last-child {
+  margin-bottom: 0;
+}
+.markdown-body .callout > .callout-title {
+  margin-bottom: var(--space-1);
+  color: var(--link);
+  font-weight: 600;
+}
+.markdown-body .callout-tip {
+  border-inline-start-color: var(--success);
+}
+.markdown-body .callout-tip > .callout-title {
+  color: var(--success);
+}
+.markdown-body :is(.callout-important, .callout-warning) {
+  border-inline-start-color: var(--warning);
+}
+.markdown-body :is(.callout-important, .callout-warning) > .callout-title {
+  color: var(--warning);
+}
+.markdown-body .callout-caution {
+  border-inline-start-color: var(--danger);
+}
+.markdown-body .callout-caution > .callout-title {
+  color: var(--danger);
 }
 
 /* Tabs from a `<!-- tabs -->` region (build.ts): each radio button is followed by its label
@@ -124,6 +229,8 @@
   display: none;
   order: 1;
   width: 100%;
+  /* A link to a tab stops where its label shows too. */
+  scroll-margin-top: calc(var(--control-height) + var(--space-5));
   padding-top: var(--space-5);
   border-top: 1px solid var(--border);
 }
@@ -132,4 +239,28 @@
 }
 .markdown-body .doc-tab-panel > :last-child {
   margin-bottom: 0;
+}
+
+/* Every tab is open on paper, and without scripts, so a link to a heading in a tab works. */
+@media print, (scripting: none) {
+  .markdown-body .doc-tabs,
+  .markdown-body .doc-tab-input + .doc-tab + .doc-tab-panel {
+    display: block;
+  }
+  .markdown-body .doc-tab-input {
+    display: none;
+  }
+  .markdown-body .doc-tab {
+    margin-top: var(--space-4);
+    padding-inline: 0;
+    border-bottom: 0;
+    color: var(--fg);
+    cursor: auto;
+  }
+}
+
+@media print {
+  .markdown-body pre {
+    white-space: pre-wrap;
+  }
 }

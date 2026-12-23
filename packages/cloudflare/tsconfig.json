@@ -12,7 +12,7 @@
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true,
-    "types": ["./worker-configuration.d.ts", "@cloudflare/vitest-pool-workers/types", "node"],
+    "types": ["./worker-configuration.d.ts", "@cloudflare/vitest-plugin/types", "node"],
     "paths": {
       "@quaso/core": ["../core/mod.ts"],
       "@quaso/service": ["../service/mod.ts"],

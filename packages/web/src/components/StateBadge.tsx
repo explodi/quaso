@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * String states (design §5.4, §5.9): each has a shape, a label and a colour, so colour is
+ * String states: each has a shape, a label and a colour, so colour is
  * never the only signal. Untranslated is an empty square, translated (green) a half-filled
  * one, proofread (blue) a square with a check; outdated adds a clock, pending an hourglass
  * and QA problems a warning triangle.

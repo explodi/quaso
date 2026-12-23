@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The admin page's data (S9.10, design §8, Observability): the version and the setup,
+ * The admin page's data (Observability): the version and the setup,
  * the database, the job queue, the LLM provider's status and this month's usage, and the
  * last backup. The server adds its recent errors.
  */

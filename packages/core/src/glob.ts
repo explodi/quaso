@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Glob patterns (design §5.10): `**`, `*`, `?`, `{a,b}` and character classes (`[abc]`,
+ * Glob patterns: `**`, `*`, `?`, `{a,b}` and character classes (`[abc]`,
  * `[a-z]`, `[!abc]`), over paths with `/` separators, or another separator such as the `.`
  * of a key path (`posts.*`). `*` and `?` stay within one segment; `**` spans segments. The
  * CLI walks folders with them; the service matches file and key paths.

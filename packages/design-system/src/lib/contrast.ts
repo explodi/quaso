@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Colour arithmetic for the accessibility tests (design §8, S7.9): WCAG 2 contrast ratios,
+ * Colour arithmetic for the accessibility tests: WCAG 2 contrast ratios,
  * colour-vision deficiency simulation and colour differences.
  */
 

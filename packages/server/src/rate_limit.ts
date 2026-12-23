@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Rate limits (design §8, S6.1, S6.11): token buckets in memory, per process. Each bucket
+ * Rate limits: token buckets in memory, per process. Each bucket
  * holds `limit` tokens and refills at `limit` per `windowMs`; a request takes one, or is
  * refused with 429 `rate_limited` and a `Retry-After`. With several server processes each
  * counts on its own, and on Cloudflare its rate limiting rules add a shared limit.
@@ -16,7 +16,7 @@ export interface RateRule {
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-/** The limits (design §8). */
+/** The limits. */
 export const RATE_RULES = {
   setup: { limit: 5, windowMs: 15 * MINUTE, fixedWindow: true },
   /** Sign-in, sign-up and setup attempts, per IP address. */

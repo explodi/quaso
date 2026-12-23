@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * i18next files as entries (design §5.2, FMT-1, STR-3).
+ * i18next files as entries.
  *
  * An English file is flattened into entries, each identified by its key path. Plural
  * groups (`coins_one`, `coins_other`) become one entry. `readTranslation` reads a
@@ -208,7 +208,7 @@ export interface ReadTranslationResult {
 
 /**
  * Reads a translation file (such as `pl/common.json`) against the English entries of the
- * same file, for imports (CLI-7).
+ * same file, for imports.
  *
  * Plural forms are read for every category found, whether or not the language needs it
  * (the quality checks report forms it doesn't use), so `language` and `pluralOverride`

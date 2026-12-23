@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The Quaso server: the website's files and the HTTP API (design §3, §5.11), with local
+ * The Quaso server: the website's files and the HTTP API, with local
  * storage. `quaso serve` runs it; `quaso help` lists the other commands.
  */
 import { main } from "./src/commands.ts";

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import * as fs from "node:fs/promises";
 /**
- * The development seed (design §5.13): the translation fixture from `testing/fixtures/`,
+ * The development seed: the translation fixture from `testing/fixtures/`,
  * uploaded and partly translated, and a development API key. `npm run dev` runs it once,
  * on a new database, through `quaso seed-dev`.
  */
@@ -80,7 +80,7 @@ export const DEMO_SUGGESTIONS = [
 ];
 
 /**
- * People for the development instance (design §5.13): the developer account (an
+ * People for the development instance: the developer account (an
  * administrator the one-click sign-in uses), and a demo volunteer with pending suggestions,
  * so the review screens have something to show. Needs a development service (`dev`).
  */

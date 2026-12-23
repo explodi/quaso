@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Download (design §5.5, FMT-2, FMT-3): every file rendered in every language, with its
+ * Download: every file rendered in every language, with its
  * SHA-256. Translations are what downloads read: older-source values are reported and can be omitted;
  * pending changes and hidden strings never are.
  */

@@ -82,7 +82,7 @@ function readPl(lines: string[] | string, english: SourceEntry[]): ReadTranslati
   return readTranslation(text, english, { language: "pl", file: "pl/test.json" });
 }
 
-// readSource: the entry table (design §5.2)
+// readSource: the entry table
 
 test("readSource turns the appendix into entries, in file order", () => {
   const entries = read(enAppendix, APPENDIX_OPTIONS);

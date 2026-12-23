@@ -2,8 +2,9 @@
 /**
  * Text with its placeholders highlighted and its nesting references shown masked (`⟦1⟧`),
  * with a hint of what they refer to. Spaces and line breaks at either end, which the page
- * would otherwise hide, show as signs (`·`, `↵`): a translation should usually have them too. Everything is rendered as text, never as HTML (design
- * §8: whatever people and the LLM write is user content).
+ * would otherwise hide, show as signs (`·`, `↵`): a translation should usually have them
+ * too. Everything is rendered as text, never as HTML: whatever people and the LLM write is
+ * user content.
  *
  * With `tree`, an ICU message with blocks shows as a tree: each block's cases one per line,
  * labelled with their keys, and blocks inside a case indented under it.

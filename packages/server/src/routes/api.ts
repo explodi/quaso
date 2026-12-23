@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { ReviewTerminologyRequest, QualityJobRequest } from "@quaso/core";
 /**
- * The HTTP API's routes under `/api/v1` (design §5.11), as one table: the router serves it
+ * The HTTP API's routes under `/api/v1`, as one table: the router serves it
  * and the OpenAPI document is generated from it. Each route checks its input against the
  * core request schemas, then calls one service method with the actor; the service decides
  * what the actor may do.
@@ -57,7 +57,7 @@ export interface ApiCall<P, Q, B> {
   request: Request;
   /** What the server knows besides the service: its version, setup, log and storage. */
   host: RouteHost;
-  /** The client's address, the session, and the server's account helpers (Sprint 6). */
+  /** The client's address, the session, and the server's account helpers. */
   http: HttpCall;
 }
 type AnyObjectSchema = ObjectSchema<any>;

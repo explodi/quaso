@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /**
- * Import (design §5.10, CLI-7): existing translation files, read against the English on
+ * Import: existing translation files, read against the English on
  * the server, written through the write path as green or blue. Values identical to the
  * English are skipped (tools such as Crowdin write the English into untranslated
- * entries), and so are empty ones (or `""`, when told to skip untranslated entries), values that fail QA-1 are refused and reported (or, with `allowQaErrors`,
+ * entries), and so are empty ones (or `""`, when told to skip untranslated entries), values that fail the quality checks are refused and reported (or, with `allowQaErrors`,
  * imported with their QA errors and listed as flagged), and blue translations stay
  * unless `overwrite`. One guarded commit; a dry run returns the plan without writing.
  */

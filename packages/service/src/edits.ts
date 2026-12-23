@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Direct edits by managers and administrators (design §5.4, S6.9): a save is blue, a green
+ * Direct edits by managers and administrators: a save is blue, a green
  * translation can be approved as it is (an outdated one then becomes current: a person
  * confirmed it for the current English), unapproved back to green, or deleted (red). Every
  * change goes through the single write path, with its revision check (409) and history.

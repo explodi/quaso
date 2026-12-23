@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * A tiny assertion helper for the shared test cases, which also run in `workerd` (Sprint 3)
+ * A tiny assertion helper for the shared test cases, which also run in `workerd`
  * where Vitest's assertions aren't available. Plain data only: objects, arrays, bytes and primitives.
  */
 

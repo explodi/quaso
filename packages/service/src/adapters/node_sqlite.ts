@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The `SyncSql` port on `node:sqlite` (local storage, design §3). Not portable: the server
+ * The `SyncSql` port on `node:sqlite` (local storage). Not portable: the server
  * imports it from `@quaso/service/node-sqlite`, and the service's tests use it with an
  * in-memory database. Cloudflare storage uses the D1 batch adapter.
  */

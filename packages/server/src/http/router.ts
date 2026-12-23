@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * A small router on `URLPattern` (design §3, "Standard APIs"): routes by method and path
+ * A small router on `URLPattern`: routes by method and path
  * pattern, such as `GET /api/v1/strings/:id`. HEAD requests use the GET routes.
  */
 

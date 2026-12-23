@@ -12,23 +12,17 @@ import { DAY_MS } from "../../service/src/file_retention.ts";
 
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-test("local host keeps its stored signing key across restarts and ignores the environment key", async () => {
+test("local host keeps its stored signing key across restarts", async () => {
   const dataDir = await fs.mkdtemp(join(tmpdir(), "quaso-instance-key-"));
   try {
-    const first = await startLocalService(
-      testConfig({ DATA_DIR: dataDir, SECRET_KEY: "x".repeat(32) }),
-      silentLogger,
-    );
+    const first = await startLocalService(testConfig({ DATA_DIR: dataDir }), silentLogger);
     const key = first.secretKey;
     expect(/^[a-f0-9]{64}$/.test(key)).toBe(true);
     expect(
       first.storage.sql.query("SELECT value FROM secrets WHERE name = 'instance_key'")[0].value,
     ).toStrictEqual(key);
     first.storage.close();
-    const second = await startLocalService(
-      testConfig({ DATA_DIR: dataDir, SECRET_KEY: "y".repeat(32) }),
-      silentLogger,
-    );
+    const second = await startLocalService(testConfig({ DATA_DIR: dataDir }), silentLogger);
     try {
       expect(second.secretKey).toStrictEqual(key);
     } finally {

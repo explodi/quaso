@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { writeSync } from "node:fs";
 /**
- * Structured logs (design §8, Observability): one JSON object per line on stdout,
+ * Structured logs (Observability): one JSON object per line on stdout,
  * `{"time","level","msg",...fields}`, which `docker compose logs` shows. The logger also
  * keeps the most recent errors for the admin page.
  */

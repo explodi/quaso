@@ -4,12 +4,12 @@ import { join } from "node:path";
 import { assert, expect, test } from "vitest";
 import * as fs from "node:fs/promises";
 /**
- * The LLM acceptance tests through the HTTP API (sprint plan, "Acceptance tests"):
+ * Automatic translation through the HTTP API:
  *
- * - 3: with automatic translation on, a new string is green in every language within a
+ * - With automatic translation on, a new string is green in every language within a
  *   minute. The server as `serve` runs it: local storage, its timers, and the provider the
  *   settings choose (the fake translator in development, 300 ms a request).
- * - 9, the LLM path: a translation that drops `{{count}}` is refused. The refusal goes back
+ * - A translation that drops `{{count}}` is refused. The refusal goes back
  *   to the model with the reason; a string that fails every retry stays untranslated, with
  *   its failure on the job and on the string. (The person path is in `accounts.test.ts`.)
  */
@@ -48,7 +48,7 @@ async function settled(app: App, key: string, timeoutMs = 30_000): Promise<JobIn
   }
 }
 
-test("acceptance test 3 through the API: a new string is green in every language within a minute", async () => {
+test("through the API: a new string is green in every language within a minute", async () => {
   const dataDir = await fs.mkdtemp(join(tmpdir(), "quaso-acceptance-3-"));
   const config = testConfig({ QUASO_DEV: "1", DATA_DIR: dataDir });
   const log = memoryLogger();
@@ -174,7 +174,7 @@ async function withPolish(
   }
 }
 
-test("acceptance test 9 through the API, the LLM path: an answer that drops {{count}} is retried with the reason", async () => {
+test("through the API: an answer that drops {{count}} is retried with the reason", async () => {
   const provider = droppingCount(1);
   await withPolish(provider, async ({ app, key, job }) => {
     expect(provider.requests.length, "the first answer, then the retry").toBe(2);
@@ -195,7 +195,7 @@ test("acceptance test 9 through the API, the LLM path: an answer that drops {{co
   });
 });
 
-test("acceptance test 9 through the API, the LLM path: a string that keeps dropping {{count}} stays untranslated", async () => {
+test("through the API: a string that keeps dropping {{count}} stays untranslated", async () => {
   const provider = droppingCount(Infinity);
   await withPolish(provider, async ({ app, key, job }) => {
     expect(provider.requests.length, "the first try and 2 retries").toBe(3);
@@ -213,7 +213,7 @@ test("acceptance test 9 through the API, the LLM path: a string that keeps dropp
     const [coins] = page.strings;
     expect(coins.translation, "refused: nothing is written").toBe(null);
     expect(coins.llmFailure ?? "").toContain("{{count}}");
-    // The download has the English for it (acceptance test 5), never the refused text.
+    // The download has the English for it, never the refused text.
     const exported = await json<{ files: { language: string; content: string }[] }>(
       call(app, "/api/v1/export?languages=pl", { key }),
     );

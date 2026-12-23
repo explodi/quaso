@@ -18,11 +18,11 @@ test("deploy: .env.example lists every setting the server reads", async () => {
   expect([...names].filter((name) => !listed.has(name))).toStrictEqual([]);
   expect([...listed].filter((name) => !names.has(name))).toStrictEqual([]);
   const set = [...example.matchAll(/^([A-Z][A-Z0-9_]*)=/gm)].map((m) => m[1]);
-  expect(set).toStrictEqual(["QUASO_DOMAIN", "SETUP_KEY", "TRUST_PROXY"]);
+  expect(set).toStrictEqual(["QUASO_DOMAIN"]);
 });
 
 test("deploy: the Docker and Compose files carry the licence header", async () => {
-  for (const file of ["Dockerfile", "compose.yaml", "Caddyfile", ".env.example"]) {
+  for (const file of ["Dockerfile", "compose.yaml", "kubernetes.yaml", ".env.example"]) {
     const text = await read(`../../../deploy/${file}`);
     expect(text.split("\n")[0], file).toBe("# SPDX-License-Identifier: MIT");
   }

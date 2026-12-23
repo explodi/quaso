@@ -311,7 +311,7 @@ export class FakeService implements ServiceApi {
   requestLanguage = notFaked("requestLanguage");
   reviewLanguageRequest = notFaked("reviewLanguageRequest");
 
-  // LLM jobs (Sprint 5): the server's tests use the real service for them.
+  // LLM jobs: the server's tests use the real service for them.
   createJob = notFaked("createJob");
   getJob = notFaked("getJob");
   listJobs = notFaked("listJobs");
@@ -321,7 +321,7 @@ export class FakeService implements ServiceApi {
   getUsage = notFaked("getUsage");
   listModels = notFaked("listModels");
 
-  // People (Sprint 6): no one is signed in; the server's tests use the real service for the rest.
+  // People: no one is signed in; the server's tests use the real service for the rest.
   getSession(actor: Actor, input: Record<string, never>) {
     this.#record("getSession", actor, input);
     return Promise.resolve({ user: null, setupRequired: false });

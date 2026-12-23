@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * A windowed list of our own (design §5.9: thousands of strings stay fast): rows of a fixed
+ * A windowed list of our own (thousands of strings stay fast): rows of a fixed
  * height, only those in view (plus some overscan) in the page. The keyboard moves between
  * rows with ↑, ↓, Home, End, Page Up and Page Down; focus goes to the row's element marked
  * `data-row-focus`, and only the active row is in the Tab order (a roving tab index).

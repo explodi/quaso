@@ -2,10 +2,10 @@
 import * as fs from "node:fs/promises";
 import { expect, test } from "vitest";
 /**
- * CLI-1 and CLI-5 in the source: the CLI's code (tests and their helpers aside) runs on
- * Node and Deno from one source, so it uses only `node:` built-ins, web APIs, `@quaso/core`,
+ * Safety rules in the source: the CLI's code (tests and their helpers aside) runs on
+ * Node with nothing to install, so it uses only `node:` built-ins, web APIs, `@quaso/core`,
  * `@quaso/service` (the instance's own code, to translate without one) and js-yaml (bundled,
- * for Crowdin configs), never the Deno namespace, and nothing that starts a process. The build checks the bundle the same way (scripts/build_cli.ts).
+ * for Crowdin configs), and nothing that starts a process. The build checks the bundle the same way (scripts/build_cli.ts).
  */
 import { fileURLToPath as fromFileUrl } from "node:url";
 import { join, relative } from "node:path";

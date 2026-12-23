@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { fileURLToPath } from "node:url";
-import { cloudflareTest } from "@cloudflare/vitest-pool-workers";
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 import { geminiStub, type StubRequest } from "./test/gemini_stub.ts";
 import { anthropicStub, ANTHROPIC_STUB_URL } from "./test/anthropic_stub.ts";

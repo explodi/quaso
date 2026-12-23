@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * Reading and writing files for the commands, with the safety rules of design §5.10
- * (CLI-5): reads, writes and deletions refuse a project path with a symbolic link on it, so
+ * Reading and writing files for the commands, safely:
+ * reads, writes and deletions refuse a project path with a symbolic link on it, so
  * a committed link can't send an ignored file (`.env`) to the instance, or have a download
  * write somewhere else (`.git/hooks`).
  */

@@ -6,7 +6,7 @@
 /**
  * The path of an entry in a JSON file: object keys and array indices from the root, such
  * as `["settings", "soundVolume"]` or `["hints", 0]`. A list, not a dotted string, so keys
- * that contain dots stay unambiguous (design §5.2).
+ * that contain dots stay unambiguous.
  */
 export type KeyPath = (string | number)[];
 
@@ -18,7 +18,7 @@ export type PluralCategory = (typeof PLURAL_CATEGORIES)[number];
 export type PluralForms = Partial<Record<PluralCategory, string>>;
 
 /**
- * What an English entry is (design §5.2):
+ * What an English entry is:
  * - `text`: a string translators translate;
  * - `plural` and `ordinal`: a plural group (`coins_one`, `coins_other`), translated as one
  *   string with a form per category;
@@ -76,7 +76,7 @@ export interface OptionalPlaceholder {
 
 export const DEFAULT_SYNTAX: InterpolationSyntax = { prefix: "{{", suffix: "}}" };
 
-/** Colours of a translation (STR-1). No translation is red. */
+/** Colours of a translation. No translation is red. */
 export type Colour = "green" | "blue";
 
 /**
@@ -85,7 +85,7 @@ export type Colour = "green" | "blue";
  */
 export type StringState = "red" | "green" | "blue";
 
-/** Filters for the string list (design §5.9). */
+/** Filters for the string list. */
 export const STATE_FILTERS = [
   "untranslated",
   "green",
@@ -96,15 +96,15 @@ export const STATE_FILTERS = [
 ] as const;
 export type StateFilter = (typeof STATE_FILTERS)[number];
 
-/** Roles (ROLE-2). `none` is a signed-in person without a role. */
+/** Roles. `none` is a signed-in person without a role. */
 export const ROLES = ["none", "contributor", "manager", "administrator"] as const;
 export type Role = (typeof ROLES)[number];
 
-/** API key scopes (OPS-3): `read` downloads and reads status; `upload` also uploads, imports and translates. */
+/** API key scopes: `read` downloads and reads status; `upload` also uploads, imports and translates. */
 export const TOKEN_SCOPES = ["read", "upload"] as const;
 export type TokenScope = (typeof TOKEN_SCOPES)[number];
 
-/** Kinds of pending changes (STR-2). */
+/** Kinds of pending changes. */
 export const SUGGESTION_KINDS = ["translation", "correction", "approval", "llm"] as const;
 export type SuggestionKind = (typeof SUGGESTION_KINDS)[number];
 
@@ -126,7 +126,7 @@ export function formatKeyPath(path: KeyPath): string {
 }
 
 /**
- * The identity of an entry within its file, as stored in the database (STR-3): the key
+ * The identity of an entry within its file, as stored in the database: the key
  * path as JSON, with a suffix for plural groups, so that a plural group `coins`
  * (`coins_one`, `coins_other`) can't collide with a plain key `coins`, and a cardinal and an
  * ordinal group with the same base stay apart.

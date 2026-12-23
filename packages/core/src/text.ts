@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /**
- * Counting words and characters (design §5.2, §5.9, FMT-4), and language tags, with the
+ * Counting words and characters, and language tags, with the
  * `Intl` APIs every runtime has.
  */
 import { tokenize } from "./tokens.ts";
 import type { EntryKind, InterpolationSyntax, TextValue } from "./types.ts";
 
-/** Counts user-perceived characters (grapheme clusters), as length limits do (FMT-4). */
+/** Counts user-perceived characters (grapheme clusters), as length limits do. */
 export function graphemeLength(text: string): number {
   if (!NON_ASCII.test(text) && !text.includes("\r\n")) return text.length;
   let length = 0;

@@ -27,7 +27,6 @@ async function privateFetch(input: RequestInfo | URL, init?: RequestInit) {
 async function host() {
   let now = NOW;
   const opened = await startCloudflareService({
-    secretKey: env.SECRET_KEY,
     logger: silentLogger,
     fetch: privateFetch,
     clock: () => now,
@@ -115,6 +114,7 @@ describe("published downloads through the Worker", () => {
     }
   });
   it("reads signed sessions, renews an expired token, and clears invalid cookies without waking", async () => {
+    const opened = await host();
     await sql.migrate([
       {
         sql: "INSERT INTO users (id, email, display_name, role, created_at) VALUES (1, 'admin@quaso.test', 'Admin', 'administrator', 1)",
@@ -122,7 +122,7 @@ describe("published downloads through the Worker", () => {
     ]);
     const session = await createSessionAsync(sql, 1, Date.now());
     const cookies = new SessionCookies({
-      secretKey: env.SECRET_KEY,
+      secretKey: opened.secretKey,
       secure: true,
       service: { resolveSession: async () => null },
     });
@@ -132,8 +132,10 @@ describe("published downloads through the Worker", () => {
     const read = await call(url, { headers: { Cookie: value } });
     expect(read.status).toBe(200);
     expect(read.headers.get("Cache-Control")).toBe("private, no-store");
+    // The server's own cookie is good as it is: no new one is needed.
+    expect(read.headers.get("Set-Cookie")).toBeNull();
     const oldCookies = new SessionCookies({
-      secretKey: env.SECRET_KEY,
+      secretKey: opened.secretKey,
       secure: true,
       service: { resolveSession: async () => null },
       now: () => Date.now() - 7_200_000,

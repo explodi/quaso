@@ -133,3 +133,39 @@ test(
       expect(created.stderr).toContain('Created the API key "CI" with the read scope.');
     }),
 );
+
+test(
+  "commands: a development server only listens on this computer, in a private data folder",
+  { skip: process.platform === "win32" },
+  () =>
+    withTempDir(async (dir) => {
+      const dataDir = join(dir, "data");
+      const port = String(await freePort());
+      const server = spawn(process.execPath, [MAIN, "serve"], {
+        env: {
+          ...process.env,
+          LOG_LEVEL: "info",
+          DATA_DIR: dataDir,
+          PORT: port,
+          QUASO_DEV: "1",
+          PUBLIC_URL: "http://translate.example.com",
+        },
+        cwd: dir,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+      let stdout = "";
+      server.stdout.setEncoding("utf8").on("data", (chunk: string) => (stdout += chunk));
+      const exited = once(server, "close");
+      try {
+        await waitForServer(port);
+      } finally {
+        server.kill("SIGTERM");
+      }
+      await exited;
+      expect(stdout).toContain(`"address":"http://127.0.0.1:${port}"`);
+      expect(stdout).toContain(
+        "PUBLIC_URL isn't https: passwords and sessions travel unencrypted.",
+      );
+      expect((await fs.stat(dataDir)).mode & 0o777).toBe(0o700);
+    }),
+);

@@ -28,8 +28,8 @@ export function AdminDetails({ backupsOnly = false }: { backupsOnly?: boolean })
       </p>
       {info.setup === "cloudflare" && (
         <p>
-          Cloudflare stores nightly backups in R2. For point-in-time recovery, an operator uses the
-          protected internal recovery API described in the operations guide.
+          Cloudflare stores nightly backups in R2, and keeps 30 days of database history. The
+          Cloudflare reference in the documentation shows how to go back in time.
         </p>
       )}
     </>
@@ -105,13 +105,13 @@ export function AdminDetails({ backupsOnly = false }: { backupsOnly?: boolean })
   );
 }
 export function AdminPage() {
-  useDocumentTitle("Administration");
+  useDocumentTitle("Instance");
   return (
     <Access action="settings">
       <div className="page management-page admin-page">
         <div className="page-head workspace-heading">
           <div>
-            <H1 ui>Administration</H1>
+            <H1 ui>Instance</H1>
             <p className="muted">
               Check the health, storage and recent errors of this Quaso instance.
             </p>

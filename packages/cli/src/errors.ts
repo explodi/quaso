@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Exit codes (design §5.10, CLI-4) and the errors that carry them. An expected error is a
+ * Exit codes and the errors that carry them. An expected error is a
  * `CliError`: the CLI prints its message and details, never a stack trace.
  */
 
@@ -13,6 +13,9 @@ export const EXIT = {
   invalidSource: 5,
   refused: 6,
   failOn: 7,
+  /** 128 + the signal's number, as shells report it. */
+  interrupted: 130,
+  terminated: 143,
 } as const;
 
 export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
@@ -22,11 +25,13 @@ export const EXIT_CODES: readonly { code: ExitCode; meaning: string }[] = [
   { code: 0, meaning: "success" },
   { code: 1, meaning: "unexpected error" },
   { code: 2, meaning: "bad usage or invalid config" },
-  { code: 3, meaning: "authentication or permission problem (missing API key, wrong scope)" },
-  { code: 4, meaning: "network error or server unavailable (safe to retry)" },
+  { code: 3, meaning: "missing or refused API key, or a key without the permission" },
+  { code: 4, meaning: "network error, or the server or the LLM provider doesn't answer" },
   { code: 5, meaning: "invalid source file (JSON syntax, duplicate key)" },
   { code: 6, meaning: "finished, but some items were refused or failed; the output lists them" },
   { code: 7, meaning: "the status --fail-on condition is met" },
+  { code: 130, meaning: "interrupted with Ctrl-C; finished translations are saved" },
+  { code: 143, meaning: "stopped with SIGTERM; finished translations are saved" },
 ];
 
 /**

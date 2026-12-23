@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * How renames and length limits name a string (STR-6, FMT-4): by its key path displayed
+ * How renames and length limits name a string: by its key path displayed
  * with dots (`menu.play`), or exactly, as a JSON array (`["a.b", "c"]`), as plural
  * exclusions do. `#text`, `#plural` or `#ordinal` at the end picks the kind, for a key that
  * names several strings, such as the text `coins` next to the plural `coins_one` and

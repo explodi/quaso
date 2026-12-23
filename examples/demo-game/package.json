@@ -13,10 +13,10 @@
   },
   "devDependencies": {
     "@quaso-i18n/cli": "1.0.0-rc.2.main.g295b2b5",
-    "vite": "8.3.4"
+    "vite": "8.4.5"
   },
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.13"
   },
   "dependencies": {
     "intl-messageformat": "12.1.4"

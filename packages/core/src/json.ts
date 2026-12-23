@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * An order-preserving JSON reader and writer (design §5.2, FMT-3, CLI-4).
+ * An order-preserving JSON reader and writer.
  *
  * `JSON.parse` reorders integer-like keys, silently keeps the last of two duplicate keys and
  * reports errors poorly. This parser keeps every key in file order, rejects duplicate keys,

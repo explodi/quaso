@@ -68,8 +68,8 @@ test("ICU MessageFormat stays on after saving", async () => {
   expect(loadSettings(instance.ctx).syntax.icu).toBe(true);
 });
 
-/** Sprint 2's default template, as instances made then store it. */
-const SPRINT_2_TEMPLATE = `You are a professional game and app translator. Translate the strings below from %sourceLanguage% into %targetLanguage%.
+/** The first default template, as instances made with it store it. */
+const FIRST_TEMPLATE = `You are a professional game and app translator. Translate the strings below from %sourceLanguage% into %targetLanguage%.
 
 About the project, %projectName%:
 %projectDescription%
@@ -112,11 +112,11 @@ test("a template still on an earlier release's default gets the current one", as
   const settings = loadSettings(instance.ctx);
   instance.sql.run(
     "UPDATE settings SET data = ?",
-    JSON.stringify({ ...settings, llm: { ...settings.llm, promptTemplate: SPRINT_2_TEMPLATE } }),
+    JSON.stringify({ ...settings, llm: { ...settings.llm, promptTemplate: FIRST_TEMPLATE } }),
   );
   expect(loadSettings(instance.ctx).llm.promptTemplate).toStrictEqual(DEFAULT_PROMPT_TEMPLATE);
   // A template someone changed stays theirs.
-  const own = SPRINT_2_TEMPLATE.replace("professional", "careful");
+  const own = FIRST_TEMPLATE.replace("professional", "careful");
   saveSettings(instance.ctx, { ...settings, llm: { ...settings.llm, promptTemplate: own } });
   expect(loadSettings(instance.ctx).llm.promptTemplate).toStrictEqual(own);
 });

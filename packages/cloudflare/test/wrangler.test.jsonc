@@ -37,7 +37,6 @@
     "LLM_MONTHLY_TOKEN_BUDGET": "",
     "CONTAINER_SLEEP_AFTER": "10m",
     "BACKUP_RETENTION_DAYS": "30",
-    "SECRET_KEY": "test-secret-key-test-secret-key-test-secret-key",
     "GEMINI_API_KEY": "",
   },
 }

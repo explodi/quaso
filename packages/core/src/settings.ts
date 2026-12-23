@@ -30,7 +30,7 @@ export const LlmSettings = s.object({
     .boolean()
     .optional()
     .describe("Copy current translations of identical sources as green before asking the model"),
-  autoTranslate: s.boolean().describe("Translate new and changed strings on upload (LLM-3)"),
+  autoTranslate: s.boolean().describe("Translate new and changed strings on upload"),
   updateOutdated: s
     .boolean()
     .describe("On upload, update outdated translations too, proofread ones included"),
@@ -173,7 +173,7 @@ export const RepositorySettings = s
     description: ProjectSettings.shape.description
       .optional()
       .describe("What the game or app is, for the LLM"),
-    syntax: ProjectSettings.shape.syntax.optional(),
+    syntax: ProjectSettings.shape.syntax.partial().optional(),
     logoUrl: ProjectSettings.shape.logoUrl.optional(),
     links: ProjectSettings.shape.links.optional(),
     languageRequestsEnabled: ProjectSettings.shape.languageRequestsEnabled.optional(),

@@ -41,6 +41,8 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: true,
+    // MIT asks for its text to travel with the code.
+    license: { fileName: "licenses.txt" },
     rolldownOptions: { input: { app: "index.html", design: "design.html" } },
   },
 });

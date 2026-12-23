@@ -146,7 +146,7 @@ export async function createToken(
   return { actor: { type: "token", tokenId: created.id }, secret: created.secret, id: created.id };
 }
 
-/** Adds a person with a role, as Sprint 6 will. */
+/** Adds a person with a role. */
 export function addUser(
   sql: SyncSql,
   role: "none" | "contributor" | "manager" | "administrator",

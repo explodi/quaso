@@ -142,7 +142,7 @@ if (import.meta.main) {
   const problems: string[] = [];
   const npm = await checkNpm(problems);
   if (problems.length > 0) {
-    console.error("Dependencies without a permissive licence (design §8, Licensing):");
+    console.error("Dependencies without a permissive licence:");
     for (const problem of problems) console.error(`  ${problem}`);
     process.exit(1);
   }

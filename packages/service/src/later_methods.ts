@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** Validated service entry points for LATER-1 to LATER-3. */
+/** Validated service entry points for the community features. */
 import {
   CommentsQuery,
   CreateCommentRequest,

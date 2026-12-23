@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * `GET /project` (WEB-1): the project, its languages with their progress, and a few facts.
+ * `GET /project`: the project, its languages with their progress, and a few facts.
  */
 import {
   languageName,

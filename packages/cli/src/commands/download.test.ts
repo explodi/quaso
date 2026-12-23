@@ -176,7 +176,7 @@ test("download --file with a translation path downloads that language only", asy
   });
 });
 
-// Regression (CLI-5): the server's language string became {lang}, so an instance could make
+// Regression: the server's language string became {lang}, so an instance could make
 // the CLI write package.json or .vscode/settings.json.
 test("download refuses languages and files it didn't ask for, and writes nothing", async () => {
   await withProject(
@@ -308,7 +308,7 @@ test("download refuses a path through a file, as a usage error", async () => {
   });
 });
 
-// Regression (CLI-5): a translation pattern inside the source glob wrote German files that
+// Regression: a translation pattern inside the source glob wrote German files that
 // the next upload sent as English.
 test("download refuses to write where a source glob would find the file", async () => {
   await withProject(
@@ -586,7 +586,7 @@ test("download accepts server updates and identical local fixes but preserves un
     async (dir) => {
       const refused = await runCli(["download"], { cwd: dir, env: ENV, fetch: server([FILES[0]]) });
       expect(refused.code).toBe(6);
-      expect(refused.stderr).toContain("quaso import --as blue");
+      expect(refused.stderr).toContain("quaso import --as green");
       await runCli(["download", "--overwrite-local"], {
         cwd: dir,
         env: ENV,

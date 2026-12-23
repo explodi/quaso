@@ -1,22 +1,8 @@
 # Set up a development environment
 
-Use this guide to run Quaso from source, find the code for a change, and prepare a pull request.
-For translation work on an existing instance, use the [website guide](../website.md).
-
-## Getting started
-
-Install Git and [Node.js](https://nodejs.org/) at the version recorded in `.nvmrc`. Docker and
-Cloudflare tools are needed only for the checks described in [testing](testing.md).
-
-Node runs the TypeScript sources directly by stripping their types, so the code uses only
-erasable syntax: no enums, namespaces or constructor parameter properties, and type-only imports
-use `import type`. `npm run typecheck` checks the types with `tsc`.
-
-The Node version in `.nvmrc` is also the `node` and `gcr.io/distroless/nodejs26` image tags in
-`deploy/Dockerfile` and `scripts/docker_workflow.ts`, where images are pinned by digest
-(`git grep -e node:26 -e nodejs26`). When you change the version, update each tag together with
-the digest that `docker buildx imagetools inspect <image>:<tag>` prints first (the multi-platform
-index).
+Run Quaso from source, find the code for a change, and prepare a pull request. You need Git and
+[Node.js](https://nodejs.org/) at the version in `.nvmrc`. You do not need Docker, an account or an API
+key.
 
 ```sh
 git clone https://github.com/explodi/quaso.git
@@ -25,147 +11,143 @@ npm ci
 npm run dev
 ```
 
-`npm run dev` creates `.quaso/` (ignored by Git), fills a SQLite database with sample data, and
-starts the app on port 5173 and API server on port 8000. Open the printed address ending in
-`/auth/dev-login` to sign in as the development administrator. The app uses a fake translator until
-you save a Gemini or Anthropic key in **Settings → AI translation**.
+The last command creates the `.quaso` folder with a database of sample data. It then starts the website on
+port 5173 and the API server on port 8000. Open the address that it prints, which ends in
+`/auth/dev-login`. It signs you in as the administrator.
 
-Keep that terminal open. In a second terminal at the repository root, check the running project
-and run the normal tests:
+The server uses a fake translator until you save a Gemini or Claude key in **Settings → AI translation**.
+
+## Run commands and tests
+
+Leave the server running. In a second terminal, show the progress of the sample project and run the tests:
 
 ```sh
 npm run cli -- status
 npm test
 ```
 
-The status command lists the sample project's language progress. The CLI uses `.quaso/dev-api-key`
-unless you set `QUASO_API_KEY`. Once dependencies are cached, the normal tests use local data and
-need no provider key.
+`npm run cli --` runs the `quaso` command from source. It uses the key in `.quaso/dev-api-key`, unless you
+set `QUASO_API_KEY`.
 
-To start again, stop the server and run `npm run dev:reset`. This deletes `.quaso/`, including its
-accounts and translations, then creates new sample data.
+To start again with new sample data, stop the server and run `npm run dev:reset`. **This deletes the
+`.quaso` folder**, with its accounts and translations.
 
-If ports 5173 or 8000 are in use, choose other ports before starting development:
+If port 5173 or 8000 is in use, choose other ports:
 
 ```sh
 QUASO_WEB_PORT=5390 QUASO_SERVER_PORT=8123 npm run dev
 ```
 
-The development CLI still defaults to port 8000. For this example, point it at the changed API port:
+Then tell the CLI where the server is:
 
 ```sh
 QUASO_HOSTNAME=http://localhost:8123 npm run cli -- status
 ```
 
-The development seed and root CLI use a stable, partly translated
-[fixture](../../packages/server/src/testing/fixtures/translation-project/README.md). For a playable game
-that starts with untranslated English and German targets, follow
-[Quaso Quest's setup](../../examples/demo-game/README.md), which runs its own Docker instance.
-
-## Front-end toolchain
-
-The app and project website use Vite 8 and React Compiler through the React plugin's Babel preset.
-Their `package.json` files record the versions.
-Keep the application and project website on the same Vite toolchain. `npm run lint:react` runs
-ESLint's `react-hooks/set-state-in-effect` and `react-hooks/set-state-in-render` as errors.
-The full `npm run lint`, included in `npm run check`, enforces the same rules. Derive values during rendering. Change state in event handlers or subscriptions to external data.
-Do not suppress these rules to copy props into local state.
+The sample data comes from a
+[small test project](../../packages/server/src/testing/fixtures/translation-project/README.md). For a game
+that you can play, see [Quaso Quest](../../examples/demo-game/README.md).
 
 ## Tasks
 
-| Task                                     | Does                                                                                          |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `npm run dev`                            | Starts the development server and reloads changed code                                        |
-| `npm test`                               | Tests in the packages, scripts, and site; excludes browser, acceptance, and Cloudflare suites |
-| `npm run check`                          | Formatting, lint, types, headers, portability, licenses, and the normal tests                 |
-| `npm run build`                          | Builds the translation app into `packages/web/dist`                                           |
-| `npm run docker`                         | Builds the Docker image                                                                       |
-| `npm run e2e`                            | Runs Puppeteer tests against the real server and built website                                |
-| `npm run site`                           | The project landing page, with updates as you edit                                            |
-| `npm run site:preview`                   | Builds and serves the project website, including documentation                                |
-| `npm run cli -- …`                       | Runs the `quaso` CLI from source                                                              |
-| `npm run cf:dev`, `cf:test`, `cf:deploy` | Cloudflare development, tests, and deployment; requirements vary by task                      |
+| Command                             | What it does                                                                                 |
+| ----------------------------------- | -------------------------------------------------------------------------------------------- |
+| `npm run dev`                       | Starts Quaso and loads your changes as you save them                                         |
+| `npm test`                          | Runs the unit tests                                                                          |
+| `npm run check`                     | Checks the format, lint rules, types, license headers and licenses, then runs the unit tests |
+| `npm run build`                     | Builds the website of the server into `packages/web/dist`                                    |
+| `npm run build:cli`                 | Builds the npm package of the CLI into `packages/cli/dist`                                   |
+| `npm run docker`                    | Builds the Docker image                                                                      |
+| `npm run e2e`                       | Runs the browser tests                                                                       |
+| `npm run site`                      | Starts the landing page of the project website                                               |
+| `npm run site:preview`              | Builds the project website with the documentation, and serves it                             |
+| `npm run cf:dev`, `npm run cf:test` | Runs the Cloudflare package on your computer, or its tests: see [Cloudflare](cloudflare.md)  |
 
-## Where things live
+[Testing](testing.md) lists the other tests and what they need.
 
-| Folder                   | Contents                                                                                                                                                                                                                                                          |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core`          | i18next JSON and whole-file Markdown, plural rules, placeholders, file output, quality checks, schema definitions, and API types. TypeScript without file or network access.                                                                                      |
-| `packages/service`       | Uploads, downloads, review, accounts, permissions, and translation, meaning, terminology, and style-guide jobs. Runs in the server on local SQLite or on Cloudflare D1 and R2. Its main logic uses standard web APIs and its ports (`Sql`, `Store`, `Scheduler`). |
-| `packages/server`        | The Node application: HTTP routes, sign-in, local storage, the website's files                                                                                                                                                                                    |
-| `packages/design-system` | Shared React controls, themes, fonts, icons, and brand assets for the app and public site                                                                                                                                                                         |
-| `packages/web`           | The React application and design-system catalog, built with Vite                                                                                                                                                                                                  |
-| `packages/cli`           | The `quaso` command, for Node ≥ 22                                                                                                                                                                                                                                |
-| `packages/cloudflare`    | The Worker, the container controller, `wrangler.jsonc` and the `cf:*` scripts                                                                                                                                                                                     |
-| `deploy/`                | The Dockerfile, `compose.yaml`, `Caddyfile` and `.env.example`                                                                                                                                                                                                    |
-| `examples/`              | A small i18next app with `quaso.config.json` and CI workflows                                                                                                                                                                                                     |
-| `docs/`                  | Documentation for users, operators and contributors                                                                                                                                                                                                               |
-| `site/`                  | The project's public website                                                                                                                                                                                                                                      |
+## Where the code is
 
-[Architecture](architecture.md) explains how the parts fit
-together. The [design-system guide](design-system.md) covers shared UI conventions
-and package boundaries.
+| Folder                   | Contents                                                                                           |
+| ------------------------ | -------------------------------------------------------------------------------------------------- |
+| `packages/core`          | File formats, plural rules, placeholders and quality checks. It does not use files or the network. |
+| `packages/service`       | The logic and the data: uploads, downloads, review, accounts, permissions and jobs                 |
+| `packages/server`        | The Node.js server: HTTP routes, sign-in, local storage and website files                          |
+| `packages/web`           | The React website of the server                                                                    |
+| `packages/design-system` | Shared React components, themes, fonts and icons                                                   |
+| `packages/cli`           | The `quaso` command                                                                                |
+| `packages/cloudflare`    | The parts that run Quaso on Cloudflare                                                             |
+| `deploy/`                | The Dockerfile, and example files for Compose, Kubernetes and Cloudflare                           |
+| `examples/`              | A playable game with ICU messages                                                                  |
+| `docs/`                  | This documentation                                                                                 |
+| `site/`                  | The project website                                                                                |
+
+[Architecture](architecture.md) explains how the parts work together.
 
 ## Conventions
 
-Follow these rules when changing the code:
+- **Types.** Node.js runs the TypeScript files directly and removes the types. Use no enums, namespaces or
+  constructor parameter properties, and write `import type` for types.
+- **License headers.** Start each code file with `// SPDX-License-Identifier: MIT`, or the same text in the
+  comment style of the file.
+- **Portable packages.** `core` and `service` also run in browsers and in the Cloudflare runtime. They
+  import no `node:` modules outside their tests.
+- **SQL.** The service sends SQL through the `Sql` port with `read()` and `commit()`. Do not write `BEGIN`,
+  `COMMIT` or `PRAGMA`. Use at most 100 parameters in one statement.
+- **React state.** Calculate values while you render. Change state in event handlers or subscriptions, not
+  in an effect that copies props.
+- **Dependencies.** Give the reason for a new dependency in the pull request. Its license must be MIT, BSD,
+  ISC or Apache-2.0.
+- **Comments.** Explain why, not what.
 
-- **Tests** sit next to the code (`foo.test.ts`) and run with [Vitest](https://vitest.dev/): `npm test` for the normal suite, or
-  `npx vitest run path/to/file.test.ts` for one file. Most service tests use an in-memory SQLite database and the fake translator. See
-  [testing](testing.md) for suites that need a browser, container, or provider.
-- **License headers.** Start code files with an SPDX license header, using the file type's comment syntax, such as
-  `// SPDX-License-Identifier: MIT` for TypeScript. CI checks it.
-- **Portability.** `core` and `service` must not import `node:`, `npm:` or other runtime-specific
-  modules, or use a runtime's global namespace, outside their tests (CI checks it), because they also run in browsers and in
-  `workerd`.
-- **SQL** in the service goes through the `Sql` port. Use revision-checked `read()` and `commit()` batches; do not put `BEGIN`, `COMMIT`, or PRAGMAs in
-  application statements. Bind at most 100 parameters per statement. Older synchronous helpers
-  use the separate `SyncSql` interface and its `transaction()` method.
-- **Migrations** only go forward. Add one file in `packages/service/src/migrations/`, register it in
-  `MIGRATIONS`, and never edit a released migration. Follow the steps below.
-- **Dependencies.** A new dependency needs a reason in the pull request that adds it: what it saves,
-  and why Node's built-ins or a small module of our own won't do. Only permissive licenses (MIT, BSD, ISC,
-  Apache-2.0); CI checks them.
-- **Commits and pull requests.** Small and focused. Reference the issue, and describe what changed
-  and how you tested it. `npm run check` must pass.
+`npm run check` tests most of these rules.
+
+### Change the Node.js version
+
+The version in `.nvmrc` is also in the image names in `deploy/Dockerfile` and
+`scripts/docker_workflow.ts`. Find them:
+
+```sh
+git grep -e node:26 -e nodejs26
+```
+
+Change each image name together with its digest. Get the digest with
+`docker buildx imagetools inspect <image>:<tag>`: use the first one that it prints.
 
 ## Adding a migration
 
-When the database schema changes, follow these steps:
+A migration changes the database of a server that is already in use. Never edit a released migration or
+change its number.
 
-1. Add `packages/service/src/migrations/NNN_description.ts`, with its SPDX header and an exported
-   `Migration` value containing the next version, a short name and SQL. Use the previous migration
-   as the format example. Do not edit a released migration or renumber existing ones.
-2. Import it in `packages/service/src/migrations.ts` and append it to `MIGRATIONS` in version order.
-   `DATABASE_VERSION` follows that array. Keep SQL portable: the adapter supplies transactions;
-   D1 does not accept `BEGIN`, `COMMIT`, `SAVEPOINT` or arbitrary PRAGMAs.
-3. Write a migration test with representative data from the previous schema. Assert preservation of
-   translations, history, roles and settings, and verify the new behavior. Tests must also cover
-   upgrading older supported schemas, rather than only creating an empty latest database.
-4. Generate the Cloudflare scenario again with `npm run cf:fixtures`, review its diff, then run
-   `npm run cf:fixtures -- --check` and `npm run cf:test` to exercise the same SQL in workerd.
-5. Run `npm run check`. Document operator-visible changes in `CHANGELOG.md` and any necessary
-   backup, upgrade or rollback steps. Before release, test with a copy of a real database.
+1. Add `packages/service/src/migrations/NNN_description.ts`. Use the last migration as an example.
+2. Import it in `packages/service/src/migrations.ts` and add it to the end of `MIGRATIONS`.
+3. Write a test that starts with data in the previous schema. Check that translations, history, roles and
+   settings are still there, and that the new behavior works.
+4. Update the Cloudflare test data, look at the difference, and run the Cloudflare tests:
 
-## Writing tests and pull requests
+   ```sh
+   npm run cf:fixtures
+   npm run cf:test
+   ```
 
-See [testing](testing.md) for the test layers and optional external tests. Prefer
-assertions about behavior readers can observe, especially permissions and preservation of source files and
-proofread translations. Keep tests independent and use the fake translator instead of network calls.
-Add a regression test when fixing a bug that could silently lose or expose data.
+5. Run `npm run check`. Describe changes that operators notice in `CHANGELOG.md`.
 
-Commits should describe one focused change. A pull request explains the problem, resulting
-behavior, validation, and any migration or deployment effect. Include screenshots for visible UI
-changes and explain each new dependency. Run `npm run check` before requesting review. Also run browser or Cloudflare checks when those paths change, and
-`npm run site:build` when documentation changes. The [release guide](../releasing.md) covers
-versioning.
+[Test upgrades](testing.md#test-upgrades) explains how to keep a database of a released version.
 
-## Branch protection
+## Prepare a pull request
 
-CI runs `npm run check` for pull requests and pushes to `main` or `master`. To make a failing check block merging,
-turn on branch protection for `main` in the repository settings and require the `npm run check`
-status check.
+1. Keep the change small. Add a test for each bug that you correct.
+2. Run `npm run check`. For a change to the website, also run `npm run e2e`. For a change to the
+   documentation, run `npm run site:build`.
+3. Describe the problem, the new behavior and how you tested it. Add screenshots of visible changes.
 
-## Code of conduct
+CI runs the same checks on every pull request. In a fork, turn on branch protection for `main` to make a
+failed check block the merge.
 
-Everyone taking part follows our [code of conduct](../../CODE_OF_CONDUCT.md).
+Everyone who takes part follows the [code of conduct](../../CODE_OF_CONDUCT.md).
+
+## Next steps
+
+- **[Architecture](architecture.md).** How the packages work together, and where the data is.
+- **[Testing](testing.md).** Which test to run for your change.
+- **[Design system](design-system.md).** Rules for components, colors and text.
+- **[Release Quaso](releasing.md).** How a merged change becomes a version.

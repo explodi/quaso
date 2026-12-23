@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The LLM routes (design §5.6, §5.11; S5.6, S5.7): jobs for one string, a selection, a
+ * The LLM routes: jobs for one string, a selection, a
  * file, a language or everything (`quaso translate`, the website's Auto-translate dialog),
  * their progress and cancelling, the usage per day or month, and the provider's models.
  * Managers, administrators and API keys with the `upload` scope; the service decides.

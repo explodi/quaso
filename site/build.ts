@@ -1,225 +1,164 @@
 // SPDX-License-Identifier: MIT
-import { spawnSync } from "node:child_process";
-import * as fsSync from "node:fs";
-import * as fs from "node:fs/promises";
 /**
  * Builds the project website into site/dist/ (`npm run site:build`).
  *
- * Every page is pre-rendered to static HTML with react-dom/server (src/prerender.tsx), so
- * the pages load fast, work without JavaScript and ship none. That is also why there is no
- * `vite build` step: Vite only runs the development server (`npm run site`).
+ * Every page is static HTML, rendered here with react-dom/server (src/prerender.tsx), and is
+ * complete without JavaScript. One small script (src/site.ts) adds copy buttons and search.
  *
- * - The landing page (src/Landing.tsx) becomes index.html.
- * - Each Markdown file in docs/ becomes a page, rendered with marked and Quaso’s documentation
- *   styles: docs/README.md becomes docs/index.html, docs/contributing/architecture.md becomes
- *   docs/contributing/architecture.html. Links to Markdown files in docs/ point to their
- *   pages; links to other files of the repository point to GitHub. Other files in docs/,
- *   such as images, are copied.
- * - The sidebar lists the pages in the groups of navigation.ts.
- * - A region between `<!-- tabs -->` and `<!-- /tabs -->` becomes tabs (see renderTabs).
- * - 404.html is the page GitHub Pages serves for missing addresses.
+ * - The landing page (src/Landing.tsx) becomes index.html, and src/NotFound.tsx 404.html.
+ * - Each Markdown file in docs/ becomes a page: docs/README.md becomes docs/index.html and
+ *   docs/contributing/architecture.md becomes docs/contributing/architecture.html. The Markdown
+ *   is served beside it, for agents. Other files in docs/, such as images, are copied.
+ * - navigation.ts orders the guides, and lists those that moved.
+ * - search.json, llms.txt, robots.txt, sitemap.xml and the config file's JSON Schema.
  *
- * Links between pages are relative, so the site works at any address, such as
- * `https://<org>.github.io/quaso/`. Only 404.html, which GitHub Pages serves at any
- * address, needs to know the site's path.
+ * Links between pages are relative, so the site works at any address. The build fails when a
+ * link, a picture, a heading or a guide in navigation.ts is missing.
  *
- * Environment variables, all optional:
- * - `BASE_PATH`: the path the site is served under, such as `/quaso`, for 404.html.
- *   Default: `/`. The workflow passes the value from actions/configure-pages.
- * - `SITE_REPOSITORY_URL`: the repository on GitHub, for source links. Default: from
- *   GitHub Actions' variables, or from the git remote `origin`.
+ * Environment variables, all optional, so that a fork needs no edits:
+ * - `SITE_URL`: the site's public address, such as `https://<org>.github.io/quaso`. Without it,
+ *   the site has no sitemap, canonical links or link previews, and 404.html expects to be at the
+ *   root. The workflow passes `base_url` from actions/configure-pages.
+ * - `SITE_REPOSITORY_URL`: the repository on GitHub. Default: from GitHub Actions' variables, or
+ *   from the git remote `origin`.
  */
-import { marked } from "marked";
-import { gfmHeadingId } from "marked-gfm-heading-id";
-marked.use(gfmHeadingId());
-const render = (text: string) => marked.parse(text, { async: false });
-import { cp } from "node:fs/promises";
-import { mkdir } from "node:fs/promises";
-import { fileURLToPath as fromFileUrl } from "node:url";
+import { spawnSync } from "node:child_process";
+import { statSync } from "node:fs";
+import * as fs from "node:fs/promises";
 import { dirname, join, relative, sep as SEPARATOR } from "node:path";
-import * as posix from "node:path/posix";
-import { bundleStylesheet } from "./styles.ts";
-import { NAVIGATION, type NavigationGroup } from "./navigation.ts";
-import type { DocGroup } from "./src/DocPage.tsx";
+import { fileURLToPath } from "node:url";
+import { configJsonSchema } from "@quaso/core";
+import { build as bundle } from "rolldown";
 import { runnerImport } from "vite";
 import {
+  brokenOutputLinks,
+  escapeHtml,
+  type LinkContext,
+  type LinkSource,
+  type PathKind,
+  rewriteMarkdownLinks,
+} from "./links.ts";
+import { renderDocument, type RenderedDoc } from "./markdown.ts";
+import { MOVED, NAVIGATION, type NavigationGroup } from "./navigation.ts";
+import type { DocGroup } from "./src/DocPage.tsx";
+import type { SiteInfo } from "./src/Layout.tsx";
+import {
   docPagePath,
-  DOCS_HOME,
   GFM_CSS,
   HOME,
+  LLMS_TXT,
   relativeHref,
   repositoryFileUrl,
+  SEARCH_INDEX,
   SITE_CSS,
+  SITE_JS,
+  siteUrlOf,
 } from "./src/paths.ts";
+import type { SearchEntry } from "./src/search.ts";
+import { bundleStylesheet } from "./styles.ts";
 
-const SITE = fromFileUrl(new URL(".", import.meta.url));
+const SITE = fileURLToPath(new URL(".", import.meta.url));
 const REPOSITORY = join(SITE, "..");
 const DOCS = join(REPOSITORY, "docs");
 const OUT = join(SITE, "dist");
 
-/** What a path in the repository is, if it exists. */
-export type PathKind = "file" | "folder" | undefined;
+/** The address that instances serve the schema at too, so a config file can name either. */
+const CONFIG_SCHEMA = "schema/config-v1.json";
 
-export interface LinkContext {
-  /** The repository on GitHub, for links to files outside docs/. */
-  repositoryUrl?: string;
-  /** What a path in the repository (such as `docs/cli.md`) is, if it exists. */
-  kind: (path: string) => PathKind;
-  /** Reports a link that leads nowhere. */
-  warn: (message: string) => void;
+/** A guide: a Markdown file in docs/ and the page it becomes. */
+export interface Doc extends LinkSource, RenderedDoc {
+  /** The Markdown for readers of the site, at `markdownPath`. */
+  markdown: string;
+  markdownPath: string;
 }
 
-export interface LinkSource {
-  /** The Markdown file, relative to docs/. */
-  source: string;
-  /** Its page's output path. */
-  page: string;
-}
+/** Builds the site into site/dist/, or throws an error that lists every problem. */
+export async function build(): Promise<void> {
+  const site = await siteInfo();
+  const problems: string[] = [];
+  const context: LinkContext = {
+    repositoryUrl: site.repositoryUrl,
+    kind: kindOf,
+    warn: (problem) => problems.push(problem),
+  };
 
-const ENTITIES: Record<string, string> = {
-  "&amp;": "&",
-  "&lt;": "<",
-  "&gt;": ">",
-  "&quot;": '"',
-  "&#39;": "'",
-  "&#x27;": "'",
-};
+  await fs.rm(OUT, { recursive: true, force: true });
+  await fs.cp(join(SITE, "public"), OUT, { recursive: true });
+  const docs = await readDocs(context);
+  const navigation = navigationGroups(NAVIGATION, docs);
 
-function unescapeHtml(text: string): string {
-  return text.replace(/&(amp|lt|gt|quot|#39|#x27);/g, (entity) => ENTITIES[entity]);
-}
-
-function escapeAttribute(text: string): string {
-  return text.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
-}
-
-/**
- * Where a link in a Markdown file of docs/ should point on the site. Returns the new
- * address, and the output path of the documentation page it leads to, if any.
- */
-export function rewriteHref(
-  href: string,
-  from: LinkSource,
-  context: LinkContext,
-): { href: string; page?: string } {
-  // Fragments, absolute URLs (https:, mailto:) and protocol-relative ones stay as they are.
-  if (
-    href === "" ||
-    href.startsWith("#") ||
-    href.startsWith("//") ||
-    /^[a-z][\w+.-]*:/i.test(href)
-  ) {
-    return { href };
+  await writePages(docs, navigation, site);
+  for (const [page, html] of redirectPages(MOVED, docs, site.siteUrl)) {
+    await writeOutput(page, html);
   }
-  const [, rawPath, suffix] = /^([^?#]*)(.*)$/s.exec(href)!;
-  if (rawPath === "") return { href };
-  let path: string;
-  try {
-    path = decodeURIComponent(rawPath);
-  } catch {
-    return { href };
-  }
-  // GitHub resolves links from the file's folder, or from the repository's root for `/…`.
-  const joined = path.startsWith("/")
-    ? posix.normalize(path.slice(1) || ".")
-    : posix.join("docs", posix.dirname(from.source), path);
-  const target = joined.replace(/\/+$/, "") || ".";
-  if (target === ".." || target.startsWith("../")) return { href };
-  const kind = context.kind(target);
-  const where = `docs/${from.source}`;
+  await writeAssets();
+  await writeOutput(SEARCH_INDEX, JSON.stringify(searchIndex(docs)));
+  const schemaUrl = siteUrlOf(site.siteUrl, CONFIG_SCHEMA);
+  await writeOutput(CONFIG_SCHEMA, JSON.stringify(configJsonSchema(schemaUrl), null, 2));
+  await writeOutput(LLMS_TXT, llmsText(docs, site.siteUrl));
+  await writeOutput("robots.txt", robotsText(site.siteUrl));
+  if (site.siteUrl) await writeOutput("sitemap.xml", sitemap(docs, site.siteUrl));
 
-  if (target === "docs" || target.startsWith("docs/")) {
-    const inDocs = target.slice("docs/".length);
-    let page: string | undefined;
-    let output: string;
-    if (/\.md$/i.test(inDocs)) {
-      output = page = docPagePath(inDocs);
-      if (kind !== "file") context.warn(`${where}: "${href}" leads to ${target}, which is missing`);
-    } else if (kind === "folder" || path.endsWith("/")) {
-      output = page = inDocs === "" ? DOCS_HOME : docPagePath(`${inDocs}/README.md`);
-      if (inDocs !== "" && context.kind(`${target}/README.md`) !== "file") {
-        context.warn(`${where}: "${href}" leads to ${target}/, which has no README.md`);
-      }
-    } else {
-      output = target;
-      if (kind === undefined) {
-        context.warn(`${where}: "${href}" leads to ${target}, which is missing`);
-      }
-    }
-    const rewritten = encodeURI(relativeHref(from.page, output)) + suffix;
-    return page ? { href: rewritten, page } : { href: rewritten };
+  problems.push(...(await checkOutput(basePathOf(site.siteUrl))));
+  if (problems.length > 0) {
+    throw new Error(`Broken links:\n${[...new Set(problems)].join("\n")}`);
   }
-
-  if (kind === undefined) context.warn(`${where}: "${href}" leads to ${target}, which is missing`);
-  if (!context.repositoryUrl) {
-    context.warn(`${where}: "${href}" leads outside docs/, and the repository's URL is unknown`);
-    return { href };
-  }
-  if (target === ".") return { href: context.repositoryUrl + suffix };
-  return { href: repositoryFileUrl(context.repositoryUrl, target, kind === "folder") + suffix };
+  console.log(`Built ${docs.length + 2} pages into ${relative(process.cwd(), OUT) || "."}`);
 }
 
-/** Rewrites the links of a rendered Markdown file for the site. */
-export function rewriteLinks(html: string, from: LinkSource, context: LinkContext): string {
-  return html.replace(
-    /(<a\s[^>]*?\bhref=")([^"]*)(")/g,
-    (_match, before: string, value: string, after: string) =>
-      before + escapeAttribute(rewriteHref(unescapeHtml(value), from, context).href) + after,
-  );
+async function siteInfo(): Promise<SiteInfo> {
+  const { version } = JSON.parse(await fs.readFile(join(REPOSITORY, "package.json"), "utf8"));
+  const siteUrl = process.env["SITE_URL"]?.trim().replace(/\/+$/, "");
+  return { version, siteUrl: siteUrl || undefined, repositoryUrl: findRepositoryUrl() };
 }
 
-/**
- * Turns each region of rendered Markdown between `<!-- tabs -->` and `<!-- /tabs -->` into
- * tabs: one per heading at the level of the region's first heading, named by the heading.
- * On GitHub, where comments are invisible, the region reads as one subsection per tab.
- *
- * The tabs are radio buttons, each followed by its label and its panel, so they work
- * without JavaScript: CSS shows the panel after the checked button.
- */
-export function renderTabs(html: string): string {
-  let group = 0;
-  return html.replace(/<!-- tabs -->([\s\S]*?)<!-- \/tabs -->/g, (_region, content: string) => {
-    group++;
-    const level = /<h([1-6])\b/.exec(content)?.[1];
-    const [before, ...sections] = content.split(new RegExp(`(?=<h${level}\\b)`));
-    if (level === undefined || before.trim() !== "") {
-      throw new Error("A tabs region must start with a heading for its first tab.");
-    }
-    const tabs = sections.map((section, index) => {
-      const [, attributes, title, panel] = new RegExp(
-        `^<h${level}([^>]*)>([\\s\\S]*?)</h${level}>([\\s\\S]*)$`,
-      ).exec(section)!;
-      const headingId = /\bid="([^"]*)"/.exec(attributes)?.[1];
-      const input = `tabs-${group}-${index + 1}`;
-      return (
-        `<input type="radio" class="doc-tab-input" name="tabs-${group}" id="${input}"` +
-        `${index === 0 ? " checked" : ""}>` +
-        `<label class="tab doc-tab" for="${input}">${title}</label>` +
-        `<div class="doc-tab-panel"${headingId ? ` id="${headingId}"` : ""}>${panel}</div>`
-      );
-    });
-    return `<div class="doc-tabs">${tabs.join("")}</div>`;
+/** The repository on GitHub, such as `https://github.com/<org>/quaso`, if it can be found. */
+function findRepositoryUrl(): string | undefined {
+  const explicit = process.env["SITE_REPOSITORY_URL"];
+  if (explicit) return explicit.replace(/\/+$/, "");
+  const server = process.env["GITHUB_SERVER_URL"];
+  const repository = process.env["GITHUB_REPOSITORY"];
+  if (server && repository) return `${server}/${repository}`;
+  const git = spawnSync("git", ["remote", "get-url", "origin"], {
+    cwd: REPOSITORY,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
   });
+  // A missing git leaves `status` null, so this covers it too.
+  if (git.status !== 0) return undefined;
+  // git@github.com:org/repo.git or https://github.com/org/repo(.git); never credentials.
+  const match = /github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(git.stdout.trim());
+  return match ? `https://github.com/${match[1]}/${match[2]}` : undefined;
 }
 
-function textOf(html: string): string {
-  return unescapeHtml(html.replace(/<[^>]*>/g, ""))
-    .replace(/\s+/g, " ")
-    .trim();
+/** The path of the site's root: `/`, or `/quaso/` for a project site on GitHub Pages. */
+function basePathOf(siteUrl: string | undefined): string {
+  return siteUrl ? new URL(`${siteUrl}/`).pathname : "/";
 }
 
-/** The text of the first `<h1>`, the page's title. */
-function firstHeading(html: string): string | undefined {
-  const match = /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html);
-  return (match && textOf(match[1])) || undefined;
-}
-
-/** The first paragraph, shortened, for the page's description. */
-function firstParagraph(html: string): string | undefined {
-  const match = /<p>([\s\S]*?)<\/p>/.exec(html);
-  const text = match ? textOf(match[1]) : "";
-  if (text === "") return undefined;
-  return text.length <= 160 ? text : `${text.slice(0, 157).replace(/\s+\S*$/, "")}…`;
+/** Reads and renders every guide, and copies the other files of docs/. Hidden files stay out. */
+async function readDocs(context: LinkContext): Promise<Doc[]> {
+  const docs: Doc[] = [];
+  for (const path of await filesIn(DOCS)) {
+    const source = path
+      .slice(DOCS.length + 1)
+      .split(SEPARATOR)
+      .join("/");
+    if (source.split("/").some((part) => part.startsWith("."))) continue;
+    if (!/\.md$/i.test(source)) {
+      await writeOutput(`docs/${source}`, await fs.readFile(path));
+      continue;
+    }
+    const from = { source, page: docPagePath(source) };
+    const markdown = await fs.readFile(path, "utf8");
+    docs.push({
+      ...from,
+      ...(await renderDocument(markdown, from, context)),
+      markdown: rewriteMarkdownLinks(markdown, from, context),
+      markdownPath: `docs/${source}`,
+    });
+  }
+  return docs;
 }
 
 /**
@@ -228,8 +167,9 @@ function firstParagraph(html: string): string | undefined {
  */
 export function navigationGroups(
   groups: NavigationGroup[],
-  titles: Map<string, string>,
+  docs: Pick<Doc, "source" | "title">[],
 ): DocGroup[] {
+  const titles = new Map(docs.map((doc) => [doc.source, doc.title]));
   const listed = groups.flatMap((group) => group.sources);
   const problems = [
     ...listed
@@ -247,6 +187,7 @@ export function navigationGroups(
   }
   return groups.map((group) => ({
     title: group.title,
+    collapsed: group.collapsed,
     links: group.sources.map((source) => ({
       page: docPagePath(source),
       title: titles.get(source)!,
@@ -254,195 +195,195 @@ export function navigationGroups(
   }));
 }
 
-/** A title for a Markdown file without a heading, from its name. */
-function titleFromName(source: string): string {
-  if (/(^|\/)README\.md$/i.test(source)) return "Documentation";
-  const name = posix.basename(source).replace(/\.md$/i, "").replace(/[-_]+/g, " ");
-  return name.charAt(0).toUpperCase() + name.slice(1);
-}
-
-/** The repository on GitHub, such as `https://github.com/<org>/quaso`, if it can be found. */
-async function findRepositoryUrl(): Promise<string | undefined> {
-  const explicit = process.env["SITE_REPOSITORY_URL"];
-  if (explicit) return explicit.replace(/\/+$/, "");
-  const server = process.env["GITHUB_SERVER_URL"];
-  const repository = process.env["GITHUB_REPOSITORY"];
-  if (server && repository) return `${server}/${repository}`;
-  const output = spawnSync("git", ["remote", "get-url", "origin"], {
-    cwd: REPOSITORY,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "ignore"],
-  });
-  // A missing git leaves `status` null, so this covers it too.
-  if (output.status !== 0) return undefined;
-  const remote = output.stdout.trim();
-  // git@github.com:org/repo.git or https://github.com/org/repo(.git); never credentials.
-  const match = /github\.com[:/]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(remote);
-  return match ? `https://github.com/${match[1]}/${match[2]}` : undefined;
-}
-
-/** The `<base href>` for 404.html, from `BASE_PATH`: `/`, `/quaso/`. */
-function baseHref(): string {
-  const value = (process.env["BASE_PATH"] ?? "").trim();
-  if (/^https?:\/\//.test(value)) return value.replace(/\/*$/, "/");
-  const path = value.replace(/^\/+|\/+$/g, "");
-  return path === "" ? "/" : `/${path}/`;
-}
-
-function kindOf(path: string): PathKind {
-  try {
-    const info = fsSync.statSync(join(REPOSITORY, ...path.split("/")));
-    return info.isDirectory() ? "folder" : "file";
-  } catch {
-    return undefined;
-  }
-}
-
-interface Doc extends LinkSource {
-  markdown: string;
-  title: string;
-  description?: string;
-  html: string;
-}
-
-async function writeOutput(path: string, contents: string): Promise<void> {
-  const file = join(OUT, ...path.split("/"));
-  await mkdir(dirname(file), { recursive: true });
-  await fs.writeFile(file, contents);
-}
-
-/** Check rendered links and fragments, including screenshots, stylesheets and icons. */
-export function brokenOutputLinks(pages: Map<string, string>, files: Set<string>): string[] {
-  const errors: string[] = [];
-  const base = "https://quaso.invalid/";
-  for (const [source, html] of pages) {
-    for (const match of html.matchAll(/<(?:a|img|link)\s[^>]*?(?:href|src)="([^"]+)"/g)) {
-      const href = unescapeHtml(match[1]);
-      if (!href || /^(?:[a-z][\w+.-]*:|\/\/)/i.test(href)) continue;
-      const url = new URL(href, base + source);
-      let target: string;
-      let fragment: string;
-      try {
-        target = decodeURIComponent(url.pathname.slice(1));
-        fragment = decodeURIComponent(url.hash.slice(1));
-      } catch {
-        errors.push(`${source}: invalid encoded link "${href}"`);
-        continue;
-      }
-      if (!target || target.endsWith("/")) target += "index.html";
-      if (!files.has(target)) {
-        errors.push(`${source}: "${href}" leads to missing output ${target}`);
-      } else if (fragment && pages.has(target)) {
-        const ids = new Set(
-          [...pages.get(target)!.matchAll(/\bid="([^"]+)"/g)].map((id) => unescapeHtml(id[1])),
-        );
-        if (!ids.has(fragment)) errors.push(`${source}: "${href}" has no matching heading or ID`);
-      }
+/**
+ * The pages at the old addresses of guides that moved, by output path. GitHub Pages has no
+ * redirects, so each page sends the reader on: at once with a script, which also keeps the
+ * `#heading`, and otherwise with a refresh or its link.
+ */
+export function redirectPages(
+  moved: Record<string, string>,
+  docs: Pick<Doc, "source" | "title">[],
+  siteUrl?: string,
+): Map<string, string> {
+  const titles = new Map(docs.map((doc) => [doc.source, doc.title]));
+  const pages = new Map<string, string>();
+  const problems: string[] = [];
+  for (const [from, to] of Object.entries(moved)) {
+    const [target, heading] = to.split("#");
+    const title = titles.get(target);
+    if (titles.has(from)) problems.push(`docs/${from} is in MOVED, but still exists`);
+    if (title === undefined) {
+      problems.push(`docs/${from} moved to docs/${target}, which is missing`);
+      continue;
     }
+    const page = docPagePath(from);
+    const fragment = heading ? `#${heading}` : "";
+    const href = relativeHref(page, docPagePath(target)) + fragment;
+    const canonical = siteUrlOf(siteUrl, docPagePath(target));
+    pages.set(
+      page,
+      `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>This page moved · Quaso</title>
+<meta name="robots" content="noindex">
+${canonical ? `<link rel="canonical" href="${canonical}">` : ""}
+<script>location.replace("${href}"${heading ? "" : " + location.hash"})</script>
+<meta http-equiv="refresh" content="0; url=${href}">
+</head>
+<body><p>This page moved to <a href="${href}">${escapeHtml(title)}</a>.</p></body>
+</html>
+`,
+    );
   }
-  return errors;
+  if (problems.length > 0) throw new Error(`MOVED is out of date:\n${problems.join("\n")}`);
+  return pages;
 }
 
-/** Builds the site into site/dist/. Broken internal links fail the build. */
-export async function build(): Promise<string[]> {
+async function writePages(docs: Doc[], navigation: DocGroup[], site: SiteInfo): Promise<void> {
   // Node strips types but doesn't compile JSX: Vite's module runner loads the pages.
   const { module: prerender } = await runnerImport<typeof import("./src/prerender.tsx")>(
     join(SITE, "src", "prerender.tsx"),
     { root: SITE, configFile: false, logLevel: "error" },
   );
-  const { renderDoc, renderLanding, renderNotFound } = prerender;
-  const warnings: string[] = [];
-  const repositoryUrl = await findRepositoryUrl();
-  const context: LinkContext = { repositoryUrl, kind: kindOf, warn: (m) => warnings.push(m) };
+  const { repositoryUrl } = site;
+  await writeOutput(HOME, prerender.renderLanding(site));
+  await writeOutput("404.html", prerender.renderNotFound(basePathOf(site.siteUrl), site));
+  for (const doc of docs) {
+    const sourceUrl = repositoryUrl && repositoryFileUrl(repositoryUrl, `docs/${doc.source}`);
+    const html = prerender.renderDoc({
+      page: doc.page,
+      title: doc.title,
+      description: doc.description,
+      html: doc.html,
+      headings: doc.headings,
+      navigation,
+      markdown: doc.markdownPath,
+      editUrl: sourceUrl?.replace("/blob/", "/edit/"),
+      site,
+    });
+    await writeOutput(doc.page, html);
+    await writeOutput(doc.markdownPath, doc.markdown);
+  }
+}
 
-  await fs.rm(OUT, { recursive: true }).catch((error) => {
-    if (!((error as NodeJS.ErrnoException).code === "ENOENT")) throw error;
+/** The script, the styles, and the fonts and pictures the styles name. */
+async function writeAssets(): Promise<void> {
+  const script = await bundle({
+    input: join(SITE, "src", "site.ts"),
+    write: false,
+    output: { minify: true },
   });
-  await cp(join(SITE, "public"), OUT, { recursive: true });
-
-  // Every file in docs/, except hidden ones: Markdown becomes pages, the rest is copied.
-  const docs: Doc[] = [];
-  for (const path of await filesIn(DOCS)) {
-    const source = relative(DOCS, path).split(SEPARATOR).join("/");
-    if (source.split("/").some((part) => part.startsWith("."))) continue;
-    if (/\.md$/i.test(source)) {
-      const markdown = await fs.readFile(path, "utf8");
-      docs.push({ source, page: docPagePath(source), markdown, title: "", html: "" });
-    } else {
-      await mkdir(dirname(join(OUT, "docs", source)), { recursive: true });
-      await fs.copyFile(path, join(OUT, "docs", source));
-    }
-  }
-  docs.sort((a, b) => a.page.localeCompare(b.page));
-
-  for (const doc of docs) {
-    doc.html = rewriteLinks(renderTabs(render(doc.markdown)), doc, context);
-    doc.title = firstHeading(doc.html) ?? titleFromName(doc.source);
-    doc.description = firstParagraph(doc.html);
-  }
-  const navigation = navigationGroups(
-    NAVIGATION,
-    new Map(docs.map((doc) => [doc.source, doc.title])),
-  );
-
-  for (const doc of docs) {
-    await writeOutput(
-      doc.page,
-      renderDoc({
-        page: doc.page,
-        title: doc.title,
-        description: doc.description,
-        html: doc.html,
-        navigation,
-        repositoryUrl,
-        sourceUrl: repositoryUrl && repositoryFileUrl(repositoryUrl, `docs/${doc.source}`),
-      }),
-    );
-  }
-
-  const hasDoc = (source: string) => docs.some((doc) => doc.source === source);
-  await writeOutput(HOME, renderLanding({ hasDoc, repositoryUrl }));
-  await writeOutput("404.html", renderNotFound({ baseHref: baseHref(), repositoryUrl }));
+  await writeOutput(SITE_JS, script.output[0].code);
   const styles = await bundleStylesheet(new URL("./src/styles.css", import.meta.url));
   await writeOutput(SITE_CSS, styles.css);
+  await writeOutput(GFM_CSS, await fs.readFile(join(SITE, "src", "markdown.css"), "utf8"));
   for (const [name, source] of styles.assets) {
-    await fs.copyFile(source, join(OUT, "assets", name));
+    await writeOutput(`assets/${name}`, await fs.readFile(source));
   }
   for (const font of [10, 15, 20, 25]) {
-    await fs.copyFile(
-      new URL(import.meta.resolve(`@quaso/design-system/assets/Jersey-${font}-OFL.txt`)),
-      join(OUT, `assets/Jersey-${font}-OFL.txt`),
-    );
+    const name = `Jersey-${font}-OFL.txt`;
+    const licence = new URL(import.meta.resolve(`@quaso/design-system/assets/${name}`));
+    await writeOutput(`assets/${name}`, await fs.readFile(licence));
   }
-  await writeOutput(GFM_CSS, await fs.readFile(join(SITE, "src", "markdown.css"), "utf8"));
+}
 
+/** Sections of links to other guides: the guides themselves are the better results. */
+const LINK_SECTIONS = ["Next steps", "See also"];
+
+/** One entry for each section of each guide. Guides in collapsed groups rank last. */
+export function searchIndex(
+  docs: Pick<Doc, "source" | "page" | "title" | "sections">[],
+  groups: NavigationGroup[] = NAVIGATION,
+): SearchEntry[] {
+  const secondary = groups.filter((group) => group.collapsed).flatMap((group) => group.sources);
+  return docs.flatMap((doc) =>
+    doc.sections
+      .filter((section) => !LINK_SECTIONS.includes(section.heading))
+      .map((section) => ({
+        href: relativeHref(HOME, doc.page) + (section.id && `#${section.id}`),
+        page: doc.title,
+        heading: section.heading,
+        text: section.text,
+        ...(secondary.includes(doc.source) ? { secondary: true as const } : {}),
+      })),
+  );
+}
+
+/** The documentation's index for LLMs: every guide's Markdown, in the sidebar's order. */
+export function llmsText(
+  docs: Pick<Doc, "source" | "markdownPath" | "title" | "description">[],
+  siteUrl?: string,
+  groups: NavigationGroup[] = NAVIGATION,
+): string {
+  const line = (source: string) => {
+    const doc = docs.find((doc) => doc.source === source)!;
+    const link = `- [${doc.title}](${siteUrlOf(siteUrl, doc.markdownPath) ?? doc.markdownPath})`;
+    return doc.description ? `${link}: ${doc.description}` : link;
+  };
+  const sections = groups.map(
+    ({ title, sources }) => `## ${title}\n\n${sources.map(line).join("\n")}`,
+  );
+  return `# Quaso
+
+> Quaso translates games and apps that use i18next JSON, ICU MessageFormat or Markdown. Its command line translates with Gemini or Claude and writes ordinary files, with no server. An optional self-hosted website lets people proofread.
+
+Run \`npx quaso help --json\` for every command, option and exit code as JSON.
+
+${sections.join("\n\n")}
+`;
+}
+
+function robotsText(siteUrl: string | undefined): string {
+  const rules = "User-agent: *\nAllow: /\n";
+  return siteUrl ? `${rules}\nSitemap: ${siteUrlOf(siteUrl, "sitemap.xml")}\n` : rules;
+}
+
+function sitemap(docs: Doc[], siteUrl: string): string {
+  const pages = [HOME, ...docs.map((doc) => doc.page)];
+  const urls = pages.map((page) => `<url><loc>${siteUrlOf(siteUrl, page)}</loc></url>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.join("\n")}
+</urlset>
+`;
+}
+
+async function checkOutput(basePath: string): Promise<string[]> {
   const pages = new Map<string, string>();
   const files = new Set<string>();
   for (const path of await filesIn(OUT)) {
-    const output = relative(OUT, path).split(SEPARATOR).join("/");
+    const output = path
+      .slice(OUT.length + 1)
+      .split(SEPARATOR)
+      .join("/");
     files.add(output);
     if (output.endsWith(".html")) pages.set(output, await fs.readFile(path, "utf8"));
   }
-  warnings.push(...brokenOutputLinks(pages, files));
-  if (warnings.length > 0) {
-    throw new Error(`Broken internal links:\n${[...new Set(warnings)].join("\n")}`);
-  }
-  console.log(`Built ${docs.length + 2} pages into ${relative(process.cwd(), OUT) || "."}`);
-  return warnings;
+  return brokenOutputLinks(pages, files, basePath);
 }
 
-if (import.meta.main) {
-  const warnings = await build();
-  if (warnings.length > 0) {
-    console.warn(`\n${warnings.length} broken links:`);
-    for (const warning of warnings) console.warn(`  ${warning}`);
-  }
+async function writeOutput(path: string, contents: string | Uint8Array): Promise<void> {
+  const file = join(OUT, ...path.split("/"));
+  await fs.mkdir(dirname(file), { recursive: true });
+  await fs.writeFile(file, contents);
 }
 
-/** The files under `dir`, recursively; symbolic links aren't followed. */
+function kindOf(path: string): PathKind {
+  const info = statSync(join(REPOSITORY, ...path.split("/")), { throwIfNoEntry: false });
+  if (!info) return undefined;
+  return info.isDirectory() ? "folder" : "file";
+}
+
+/** The files under `dir`, recursively and in a stable order; symbolic links aren't followed. */
 async function filesIn(dir: string): Promise<string[]> {
   const entries = await fs.readdir(dir, { recursive: true, withFileTypes: true });
   return entries
     .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name));
+    .map((entry) => join(entry.parentPath, entry.name))
+    .sort();
 }
+
+if (import.meta.main) await build();

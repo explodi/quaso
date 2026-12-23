@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
  * Errors the service reports to its callers. The server turns them into the API's error
- * shape (design §5.11), and the internal HTTP transport carries them across unchanged.
+ * shape, and the internal HTTP transport carries them across unchanged.
  */
 import {
   type ApiErrorBody,

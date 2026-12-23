@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Errors as HTTP responses, in the API's one shape (design §5.11):
+ * Errors as HTTP responses, in the API's one shape:
  * `{ "error": { "code", "message", "details" } }`.
  */
 import type { ApiErrorBody, ErrorCode, ErrorDetail } from "@quaso/core";

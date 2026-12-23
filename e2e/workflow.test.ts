@@ -8,7 +8,7 @@ const EMAIL = "workflow@example.com";
 const PASSWORD = "a long workflow test password";
 
 test(
-  "the nine-step Beta 2 workflow uses the CLI, browser and proofread Spanish in every LLM prompt",
+  "the nine-step workflow uses the CLI, browser and proofread Spanish in every LLM prompt",
   { timeout: 180_000 },
   async () => {
     const requests: ProviderRequest[] = [];

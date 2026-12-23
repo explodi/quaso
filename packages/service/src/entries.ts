@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * English entries as the `strings` table stores them (design §5.3), and back: uploads
+ * English entries as the `strings` table stores them, and back: uploads
  * turn core's entries into rows; downloads and imports rebuild the entries from rows.
  */
 import {

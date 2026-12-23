@@ -24,13 +24,12 @@ test("config: the defaults", () => {
     dataDir: "/data",
     publicUrl: "http://localhost:8000",
     domain: null,
-    secretKey: null,
     setupKey: null,
     github: null,
     discord: null,
     turnstile: null,
     cloudflare: false,
-    trustProxy: false,
+    clientIpHeader: null,
     logLevel: "info",
     webDir: "/srv/quaso/web",
     corsOrigins: [],
@@ -65,8 +64,7 @@ test("config: PUBLIC_URL defaults to QUASO_DOMAIN over HTTPS", () => {
 test("config: every value is read and typed", () => {
   const all = config({
     QUASO_DOMAIN: "Translate.Example.com",
-    SECRET_KEY: "k".repeat(64),
-    SETUP_KEY: "setup",
+    SETUP_KEY: "setup-key-long-enough",
     EMAIL_PROVIDER: "resend",
     EMAIL_API_KEY: "email-key",
     EMAIL_FROM: "Quaso <quaso@example.com>",
@@ -85,13 +83,14 @@ test("config: every value is read and typed", () => {
   expect(all.github).toStrictEqual({ clientId: "gh-id", clientSecret: "gh-secret" });
   expect(all.discord).toStrictEqual({ clientId: "dc-id", clientSecret: "dc-secret" });
   expect(all.turnstile).toStrictEqual({ siteKey: "site", secretKey: "secret" });
-  expect(all.trustProxy).toBe(true);
+  expect(all.clientIpHeader).toBe("X-Forwarded-For");
+  expect(config({ TRUST_PROXY: "Fly-Client-IP" }).clientIpHeader).toBe("Fly-Client-IP");
   expect(all.logLevel).toBe("debug");
   expect(all.corsOrigins).toStrictEqual(["https://a.example.com", "http://localhost:5173"]);
 });
 
 test("config: empty values count as not set, as in .env.example", () => {
-  expect(config({ PORT: "", SECRET_KEY: "  ", EMAIL_PROVIDER: "" }).port).toBe(8000);
+  expect(config({ PORT: "", SETUP_KEY: "  ", EMAIL_PROVIDER: "" }).port).toBe(8000);
 });
 
 test("config: every problem is reported at once", () => {
@@ -99,7 +98,7 @@ test("config: every problem is reported at once", () => {
     PORT: "80a",
     QUASO_DOMAIN: "https://translate.example.com",
     PUBLIC_URL: "https://example.com/quaso",
-    SECRET_KEY: "short",
+    SETUP_KEY: "short",
     TRUST_PROXY: "maybe",
     LOG_LEVEL: "loud",
     GITHUB_CLIENT_ID: "id-without-secret",
@@ -111,7 +110,7 @@ test("config: every problem is reported at once", () => {
     "PORT",
     "QUASO_DOMAIN",
     "PUBLIC_URL",
-    "SECRET_KEY",
+    "SETUP_KEY",
     "TRUST_PROXY",
     "LOG_LEVEL",
     "GITHUB_CLIENT_SECRET",

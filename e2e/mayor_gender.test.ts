@@ -109,12 +109,12 @@ browserTest(
     );
     await page.locator(".panel-actions button ::-p-text(Save)").click();
     expect((await saved).ok()).toBe(true);
-    // The success toast follows the background refresh, when reloading is safe.
-    await waitFor(
-      page,
-      () =>
-        document.querySelector(".toast-message")?.textContent ===
-        "Saved newspaper.json › headline: proofread (blue) now.",
+    // The success toast follows the background refresh, when reloading is safe. It comes after
+    // the one that says there are no more strings to do.
+    await waitFor(page, () =>
+      document
+        .querySelector(".toasts")
+        ?.textContent?.includes("Saved newspaper.json › headline: proofread (blue) now."),
     );
     expect((await getStrings(server, "es")).strings[0].translation?.value).toBe(SPANISH);
 

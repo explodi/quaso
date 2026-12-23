@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Checking an answer (design §5.6, §5.7, LLM-6): every result goes through the quality
+ * Checking an answer: every result goes through the quality
  * checks, exactly like a person's translation. Unknown IDs are ignored; a string without an
  * answer, with an answer of the wrong shape, or whose answer fails a check is a failure,
  * with the reasons as sentences that a retry's prompt can quote.

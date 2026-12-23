@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { Fetch } from "@quaso/core";
 /**
- * Sign-in with GitHub and Discord (design §5.8, S6.4): OAuth 2 authorization codes with
+ * Sign-in with GitHub and Discord: OAuth 2 authorization codes with
  * PKCE (S256) and a state value, both kept in a short-lived signed cookie. Each provider is
  * on when its client ID and secret are set.
  *

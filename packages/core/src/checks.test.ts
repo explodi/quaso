@@ -66,7 +66,7 @@ const RUSSIAN: PluralForms = {
   other: "{{count}} монеты",
 };
 
-test("acceptance test 9: a Polish form that drops {{count}} is refused", () => {
+test("a Polish form that drops {{count}} is refused", () => {
   expect(plural("pl", COINS, POLISH)).toStrictEqual([]);
   for (const form of ["few", "many", "other"] as const) {
     const results = plural("pl", COINS, { ...POLISH, [form]: "Kilka monet" });
@@ -83,11 +83,11 @@ test("acceptance test 9: a Polish form that drops {{count}} is refused", () => {
   }
 });
 
-test("acceptance test 9: Polish one covers only 1, so it may leave out {{count}}", () => {
+test("Polish one covers only 1, so it may leave out {{count}}", () => {
   expect(plural("pl", COINS, { ...POLISH, one: "Jedna moneta" })).toStrictEqual([]);
 });
 
-test("acceptance test 9: Russian one covers 1, 21, 31, …, so it keeps {{count}}", () => {
+test("Russian one covers 1, 21, 31, …, so it keeps {{count}}", () => {
   expect(plural("ru", COINS, RUSSIAN)).toStrictEqual([]);
   expect(plural("ru", COINS, { ...RUSSIAN, one: "Одна монета" })).toStrictEqual([
     {
@@ -100,7 +100,7 @@ test("acceptance test 9: Russian one covers 1, 21, 31, …, so it keeps {{count}
   ]);
 });
 
-test("acceptance test 9: a text translation that drops {{count}} is refused", () => {
+test("a text translation that drops {{count}} is refused", () => {
   const results = text("You have {{count}} coins", "Du hast Münzen");
   expect(results).toStrictEqual([
     {

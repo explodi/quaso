@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import * as fs from "node:fs/promises";
 /**
- * The website's files (design §5.9, §5.12): the Vite build in `WEB_DIR`, served with
+ * The website's files: the Vite build in `WEB_DIR`, served with
  * streamed file responses. Any other page path gets `index.html`, since the website is a single-page
  * app; a missing build file under `/assets/` stays a 404, and a path that can't be decoded
  * is a 400. Without a build, a placeholder page says how to make one.

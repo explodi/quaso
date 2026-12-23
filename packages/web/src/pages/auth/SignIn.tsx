@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Sign in (S7.2): email and password; GitHub and Discord when the server offers them; a
+ * Sign in: email and password; GitHub and Discord when the server offers them; a
  * sign-in link by email when it has an email service; and, in development, one click.
  */
 import { type FormEvent, useState } from "react";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** OPS-1: a 3,000-string, ten-language project stays responsive on D1, as deployed. */
+/** A 3,000-string, ten-language project stays responsive on D1, as deployed. */
 import { env } from "cloudflare:test";
 import { createAsyncService, SYSTEM } from "@quaso/service";
 import { expect, it } from "vitest";

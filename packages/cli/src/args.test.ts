@@ -94,6 +94,8 @@ test("parseArgs refuses unknown options, with a suggestion", () => {
   expect(error.hint).toStrictEqual(
     "Did you mean --language? Run quaso download --help for the options.",
   );
+  const short = usage(() => parse("download", "--lang", "de"), "Unknown option --lang.");
+  expect(short.hint).toContain("Did you mean --language?");
   usage(() => parse("download", "-x"), "Unknown option -x.");
   usage(() => parse("--dry-run", "download"), "Unknown option --dry-run.");
 });

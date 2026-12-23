@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import * as fs from "node:fs/promises";
 /**
- * The administrators' routes (S8.4, S8.5, S8.9, S9.2, S9.10, S10.1): settings, languages,
+ * The administrators' routes: settings, languages,
  * files, strings and renames; the admin page; backup downloads; and the restore at setup,
  * which lets an operator move an instance to another setup without a shell on it.
  */
@@ -36,7 +36,6 @@ import {
 } from "../storage/backup_files.ts";
 import type { ApiRoute } from "./api.ts";
 import { route } from "./route.ts";
-import { setupKeyConfigured } from "../setup_key.ts";
 import { RATE_RULES } from "../rate_limit.ts";
 
 /** What the routes here need from the server besides the service. */
@@ -220,7 +219,7 @@ export const ADMIN_ROUTES: ApiRoute[] = [
     method: "POST",
     path: "/renames",
     operationId: "renameKey",
-    summary: "Move a removed key's translations and history to a new key (STR-6)",
+    summary: "Move a removed key's translations and history to a new key",
     tag: "Strings",
     access: "administrator",
     body: RenameRequest,
@@ -283,17 +282,12 @@ export const ADMIN_ROUTES: ApiRoute[] = [
     access: "setup",
     consumes: [SQLITE_TYPE, "application/json", "application/gzip"],
     handle: async ({ service, request, host, http }) => {
-      if (!setupKeyConfigured(http.accounts.config))
-        throw new ServiceError(
-          "unavailable",
-          "Set SETUP_KEY to at least 16 random characters, then restart.",
-        );
       http.accounts.limiter.check([`setup:${http.ip ?? "unknown"}`, RATE_RULES.setup]);
       const token = request.headers.get(SETUP_KEY_HEADER)?.trim() ?? "";
       if (token === "") {
         throw new ServiceError(
           "unauthorized",
-          `Send the configured setup key in the ${SETUP_KEY_HEADER} header.`,
+          `Send the setup key in the ${SETUP_KEY_HEADER} header.`,
         );
       }
       const valid =

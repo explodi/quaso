@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Quality checks (design §5.7, QA-1, QA-2, FMT-4). The service runs them on every write,
+ * Quality checks. The service runs them on every write,
  * the editor as you type and the CLI on imports: one implementation, so a translation the
  * editor accepts is one the API accepts. Plural rules and grapheme clusters come from the
  * runtime's ICU data, which differs between runtimes (see `plurals.ts`): the editor should
@@ -50,7 +50,7 @@ import {
   type TranslatableKind,
 } from "./types.ts";
 
-/** Errors refuse a translation (QA-1); warnings only inform (QA-2). */
+/** Errors refuse a translation; warnings only inform. */
 export type Severity = "error" | "warning";
 
 export const CHECKS = {

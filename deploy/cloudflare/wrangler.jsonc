@@ -1,0 +1,50 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+
+  // The Worker, whose address is https://quaso.<your account>.workers.dev, its database and its
+  // bucket. The first deploy creates all three; later deploys find them by name.
+  // For a second instance, change the three names in a new copy of the example, not in a copy of
+  // this file: Wrangler writes the database's ID below, and the ID wins over the name.
+  "name": "quaso",
+  "d1_databases": [{ "binding": "DB", "database_name": "quaso" }],
+  "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "quaso" }],
+
+  // For your own address, on a domain in this Cloudflare account, remove the slashes:
+  // "routes": [{ "pattern": "translate.example.com", "custom_domain": true }],
+
+  "vars": {
+    // How long the server stays awake after the last request, such as 30m or 2h.
+    "CONTAINER_SLEEP_AFTER": "10m",
+    // To stop the server while you restore the database, remove the slashes and deploy:
+    // "QUASO_PAUSED": "true",
+  },
+
+  "containers": [
+    {
+      // An update changes this version and the npm package's together: they must be the same.
+      "image": "docker.io/explodi/quaso:1.0.0",
+      "class_name": "QuasoContainer",
+      "instance_type": "basic",
+      "max_instances": 1,
+    },
+  ],
+
+  // Quaso itself: nothing below needs a change.
+  "main": "node_modules/@quaso-i18n/cloudflare/worker.js",
+  "assets": {
+    "directory": "node_modules/@quaso-i18n/cloudflare/assets",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+  },
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "QUASO_CONTAINER", "class_name": "QuasoContainer" }],
+    // Without this, a running controller keeps its old code and settings for five more minutes.
+    "code_update_strategy": { "mode": "immediate" },
+  },
+  "exports": { "QuasoContainer": { "type": "durable-object", "storage": "sqlite" } },
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  "observability": { "enabled": true },
+  "preview_urls": false,
+}

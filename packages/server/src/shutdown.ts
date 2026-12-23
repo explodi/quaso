@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Graceful shutdown (design §5.12): on SIGTERM the server stops taking requests (new ones
+ * Graceful shutdown: on SIGTERM the server stops taking requests (new ones
  * get 503), lets the ones in flight finish, including bodies still arriving, then closes.
  * After a deadline it stops anyway, so a client that keeps a connection open can't hold
  * the process.

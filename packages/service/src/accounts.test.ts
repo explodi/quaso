@@ -688,7 +688,7 @@ test("accounts: the account changes its name, email address and password", async
   await rejectsWith(service.updateAccount(SYSTEM, { displayName: "System" }), "bad_request");
 });
 
-test("accounts: a deleted volunteer's name leaves the activity feed (OPS-3)", async () => {
+test("accounts: a deleted volunteer's name leaves the activity feed", async () => {
   using instance = await projectService();
   const { service, admin } = instance;
   const ada = await signUp(instance, "ada@example.com", "Ada Lovelace");
@@ -721,7 +721,7 @@ test("accounts: a deleted volunteer's name leaves the activity feed (OPS-3)", as
   assert(!JSON.stringify(items).includes("Bob"), "no trace of the name");
 });
 
-test("accounts: deleting an account keeps what it wrote, as Deleted user (OPS-3)", async () => {
+test("accounts: deleting an account keeps what it wrote, as Deleted user", async () => {
   using instance = await projectService();
   const { service, admin } = instance;
   const ada = await signUp(instance, "ada@example.com", "Ada");

@@ -1,4 +1,4 @@
-# Beta 2 workflow fixture
+# Workflow fixture
 
 This fictional project tests uploads, imports, translation, review, and downloads. It is separate
 from the playable demo game.

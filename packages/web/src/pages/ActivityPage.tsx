@@ -10,7 +10,7 @@ import {
   UploadIcon,
   Loading,
 } from "@quaso/design-system";
-/** Activity (design §5.9): uploads, jobs, reviews, imports and renames, newest first, paged. */
+/** Activity: uploads, jobs, reviews, imports and renames, newest first, paged. */
 import type { ActivityItem, ActivityResult } from "@quaso/core";
 import { useEffect, useRef, useState } from "react";
 import { ErrorMessage } from "../components/ErrorMessage.tsx";

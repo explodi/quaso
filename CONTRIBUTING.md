@@ -1,26 +1,27 @@
 # Contributing to Quaso
 
-Use the [development guide](docs/contributing/README.md) to run Quaso from source and prepare a
-change. It covers setup, commands, package layout, and code conventions.
+You need Git and Node.js, at the version in `.nvmrc`. You do not need Docker, an account, or an API
+key.
 
-## Getting started
+```sh
+git clone https://github.com/explodi/quaso.git && cd quaso
+npm ci
+npm run dev     # Quaso with sample data. Open the address it prints to sign in.
+npm run check   # Formatting, lint, types, and tests: run it before you open a pull request.
+```
 
-Follow [development setup](docs/contributing/README.md#getting-started). For translation work on an
-existing project, use the [website guide](docs/website.md).
+The [development guide](docs/contributing/README.md) says where things are and which conventions the
+code follows. The [testing guide](docs/contributing/testing.md) lists the browser and Cloudflare tests.
 
-## Writing tests and pull requests
+## Pull requests
 
-Keep each change focused. Explain the problem, the resulting behavior, and how you checked it.
-Include screenshots for visible interface changes and a reason for each new dependency.
+- Keep each change small. Say what the problem was, how Quaso behaves now, and how you checked it.
+- Add a test for a bug you fix, and screenshots for a change people can see.
+- Give a reason for each new dependency.
+- Never edit a released database migration. Follow
+  [Adding a migration](docs/contributing/README.md#adding-a-migration) to add one.
 
-Run `npm run check` before review. Use the [testing guide](docs/contributing/testing.md) to choose
-additional browser, Cloudflare, or documentation checks for your change. Add a regression test for
-a bug that can lose or expose data.
-
-## Adding a migration
-
-Follow the [migration procedure](docs/contributing/README.md#adding-a-migration). Do not edit a
-released migration. Describe any effect on backups, upgrades, or deployment in the pull request.
+Report a security problem [privately](SECURITY.md), not in an issue or a pull request.
 
 ## Code of conduct
 

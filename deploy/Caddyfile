@@ -1,3 +1,0 @@
-# SPDX-License-Identifier: MIT
-{$QUASO_DOMAIN}
-reverse_proxy quaso:8000

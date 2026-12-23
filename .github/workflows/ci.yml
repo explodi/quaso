@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: MIT
-# Every push and pull request: formatting, lint, types, headers, licences and tests
-# (`npm run check`), plus the builds and the optional packages' tests.
+# Every pull request, and every push to main (called by release.yml): `npm run check`, the website and
+# server builds, the sample game, the browser tests, and the CLI on every supported system.
 name: CI
 
 on:
-  push:
-    branches: [main, master]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -15,14 +14,11 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # npm ci leaves browsers alone; `npm run e2e:browser` installs Chrome where tests need it.
-  PUPPETEER_SKIP_DOWNLOAD: "true"
-
 jobs:
   check:
     name: npm run check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -35,6 +31,7 @@ jobs:
   build:
     name: Build the website and run the server from outside the checkout
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -45,10 +42,12 @@ jobs:
       - run: npm run build
       - run: node packages/server/main.ts version
       - run: npm run test:server
+      - run: npm run site:build
 
   example-game:
     name: Quaso Quest tests and build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: examples/demo-game
@@ -74,6 +73,7 @@ jobs:
   e2e:
     name: Browser tests (Puppeteer)
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -81,7 +81,6 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # Puppeteer installs Chromium before the browser tests.
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/puppeteer
@@ -91,10 +90,11 @@ jobs:
       - run: npm run e2e
 
   cli:
-    # S4.1 and S4.11: the CLI's bundle on every system and every Node the npm package supports,
+    # The CLI's bundle on every system and every Node the npm package supports,
     # against a development server (the repository's Node runs the server and the tooling).
     name: CLI (${{ matrix.os }}, node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:

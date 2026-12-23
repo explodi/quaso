@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * The website's pages, by path. Sprint 8's pages (the review queue, my contributions, the
- * team, the settings, LLM usage and jobs, the account, backups and the admin page) slot in
- * here, and in `NAV_ITEMS` (components/Layout.tsx) with the permission they need.
+ * The website's pages, by path. Pages in the navigation are also in `NAV_ITEMS`
+ * (components/Layout.tsx), with the permission they need.
  */
 import type { ReactNode } from "react";
 import { Redirect, useRoute } from "./lib/router.tsx";

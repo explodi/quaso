@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * A batch's prompt context (design §5.6, LLM-5): the project's and the language's
+ * A batch's prompt context: the project's and the language's
  * instructions, the file and its context after its folders' contexts, the neighbours with their current translations,
  * the same strings in other languages, current green and proofread translations of identical English, and
  * what each reference stands for. The reads finish before the provider request.

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 import * as fs from "node:fs/promises";
 /**
- * Backup files (design §5.12, OPS-2, S8.9, S9.2): the downloads of `GET /backup` and the
+ * Backup files: the downloads of `GET /backup` and the
  * files `quaso restore` and `POST /restore` read.
  *
- * Each is the instance at one moment (design §5.12):
+ * Each is the instance at one moment:
  *
  * - **Local storage:** a copy made with SQLite's backup API (the snapshot code), in a
  *   temporary file: the SQLite download is that file; the JSON document is read from it

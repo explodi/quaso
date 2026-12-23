@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The OpenAPI 3.1 document (design §5.11), generated from the route table and the core
+ * The OpenAPI 3.1 document, generated from the route table and the core
  * request schemas, so scripts and AI agents can read what the API accepts.
  */
 import { API_BASE, ERROR_CODES, type JsonSchema, OptionalSchema, type Schema } from "@quaso/core";

@@ -4,7 +4,7 @@
  * authenticated actor and one input, and returns a promise of its result.
  *
  * The server authenticates people and API keys, then passes the actor along. The service
- * still decides what the actor may do, next to the data (design §4).
+ * still decides what the actor may do, next to the data.
  */
 import type {
   ActivityResult,
@@ -91,8 +91,7 @@ export interface ServiceHealth {
 }
 
 /**
- * Every operation of the service. Later sprints add accounts, review, LLM jobs and
- * settings (see the sprint plan). The methods for people (sign-in, accounts, the team,
+ * Every operation of the service. The methods for people (sign-in, accounts, the team,
  * suggestions, review and direct edits) are in `AccountsApi` (`accounts_api.ts`).
  * The LLM jobs, usage and models are in `LlmMethods` (`jobs/llm_service.ts`).
  */
@@ -110,7 +109,7 @@ export interface ServiceApi extends AccountsApi, LlmMethods, LaterApi, LaterApi 
     actor: Actor,
     input: Record<string, never>,
   ): Promise<{ jobs: import("@quaso/core").QualityJobInfo[] }>;
-  // --- Public reads (WEB-1): anyone may call them.
+  // --- Public reads: anyone may call them.
   getProject(actor: Actor, input: Record<string, never>): Promise<ProjectInfo>;
   listFiles(actor: Actor, input: { language?: string }): Promise<FilesResult>;
   listStrings(actor: Actor, input: StringsQuery): Promise<StringsPage>;
@@ -137,7 +136,7 @@ export interface ServiceApi extends AccountsApi, LlmMethods, LaterApi, LaterApi 
   /** `upload` scope. */
   importTranslations(actor: Actor, input: ImportRequest): Promise<ImportResult>;
 
-  // --- API keys (OPS-3).
+  // --- API keys.
   /** System only: finds the key for a secret, and records when it was last used. */
   authenticateToken(actor: Actor, input: { secret: string }): Promise<AuthenticatedToken | null>;
   /** Administrators. */
@@ -147,7 +146,7 @@ export interface ServiceApi extends AccountsApi, LlmMethods, LaterApi, LaterApi 
   /** Administrators. */
   revokeApiToken(actor: Actor, input: { id: number }): Promise<{ ok: true }>;
 
-  // --- Administrators: settings, languages, files, strings and renames (S8.4, S8.5, S10.1).
+  // --- Administrators: settings, languages, files, strings and renames.
   /** Administrators. */
   getSettings(actor: Actor, input: Record<string, never>): Promise<SettingsResult>;
   listSecrets(actor: Actor, input: Record<string, never>): Promise<SecretsResult>;
@@ -191,7 +190,7 @@ export interface ServiceApi extends AccountsApi, LlmMethods, LaterApi, LaterApi 
    */
   convertToIcu(actor: Actor, input: IcuConversionRequest): Promise<IcuConversionResult>;
 
-  // --- Backups and restore (S8.9, S9.1, S9.2) and the admin page (S9.10).
+  // --- Backups and restore and the admin page.
   /** Administrators: the tables a backup holds, with their row counts. */
   backupInfo(actor: Actor, input: Record<string, never>): Promise<BackupInfo>;
   /** Administrators: one table's rows after a cursor, for building a backup in chunks. */

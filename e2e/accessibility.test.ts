@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Keyboard focus and what assistive technology gets, in a browser (S7.9, WCAG 2.2 AA): focus
+ * Keyboard focus and what assistive technology gets, in a browser (WCAG 2.2 AA): focus
  * never drops to the page's body after an action, never hides under the sticky header or
  * the narrow screen's files overlay; toasts wait while someone reads them; live regions
  * exist before their first message; targets are large enough; the current page isn't told

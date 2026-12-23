@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /**
- * The `TranslationProvider` interface (design §5.6, LLM-8): what jobs talk to. Gemini and
+ * The `TranslationProvider` interface: what jobs talk to. Gemini and
  * Anthropic use `fetch`; the fake translator serves development, tests and demos.
  */
 import type { InterpolationSyntax, LlmSettings, PluralCategory, TextValue } from "@quaso/core";
 
-/** The safety filters: as permissive as the API allows by default (design §5.6). */
+/** The safety filters: as permissive as the API allows by default. */
 export type SafetyLevel = LlmSettings["safety"];
 
 /** Tokens a request used. */

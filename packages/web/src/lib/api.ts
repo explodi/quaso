@@ -4,7 +4,7 @@ import { queryCache } from "./data.ts";
 import type { JobsResult } from "@quaso/core";
 import type { StringsQueue, StringsQueueQuery } from "@quaso/core";
 /**
- * A typed client for the HTTP API (design §5.11), over `fetch`: one function per endpoint,
+ * A typed client for the HTTP API, over `fetch`: one function per endpoint,
  * with the request and response types of the contract in `@quaso/core`. The website only
  * uses the public API, so anything it does can also be scripted.
  *
@@ -230,7 +230,7 @@ async function send(path: string, options: RequestOptions, accept: string): Prom
       body,
       signal: options.signal,
       // Cookies go with requests to our own origin; a separate API origin must allow
-      // credentials through CORS (design §5.12).
+      // credentials through CORS.
       credentials: sameOrigin() ? "same-origin" : "include",
       ...(options.fresh ? { cache: "no-cache" as const } : {}),
     });

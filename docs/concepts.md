@@ -1,167 +1,110 @@
 # How translation works
 
-Quaso keeps your source text, accepted translations, and proposed changes in one project. Knowing
-which text a download uses helps you decide when a game build is ready to release.
+Quaso keeps the source text of your game, one translation of each string for every language, and the
+suggestions people make. Your build gets ordinary files. This page explains what the colors mean, what
+happens when your text changes, and what a download holds.
 
-## From source text to a game build
+## Follow a string into your game
 
-The usual workflow has four steps:
+A **string** is one piece of text, found by its file and its key. All plural forms of a key count as one
+string, and so does a whole Markdown document.
 
-1. A developer writes text in the project's **source language** and uploads the files. The source
-   language can be English, French, or another supported language tag.
-2. People or a language model translate each **string**, a piece of text identified by its file
-   and key. A plural group counts as one string with several forms. A Markdown document counts as
-   one string for the whole file.
-3. Managers review proposed changes and proofread machine translations.
-4. A developer downloads the accepted translations and includes them in the game build.
+1. You write the string in your **source language**, in your own repository.
+2. A large language model (LLM) or a person translates it.
+3. You write the translations into your repository and build your game.
+4. People proofread when it suits them. The next build brings their fixes.
 
-Your game's repository remains the place to change source text. Translate and review on the website,
-or maintain selected translation languages in the repository with `translationsInRepository`.
-Downloads write ordinary files that your game can load without Quaso.
+With the [CLI only](quickstart.md), `npx quaso translate` does steps 2 and 3. With a
+[server](quickstart-team.md), you upload the source text and download the translations. Source text
+always changes in your repository, never on the website.
 
-Start with the [quick start](README.md), or follow the [complete workflow](workflow.md) for a
-worked example.
+## The three colors
 
-## Accepted translations and suggestions
+Each string has one color in each language:
 
-An **accepted translation** is the value used in a download. It can be a machine translation that
-has not been proofread, or a value approved or written directly by a manager or administrator.
+| Color     | Meaning                                                           | In a download   |
+| --------- | ----------------------------------------------------------------- | --------------- |
+| **Red**   | Untranslated                                                      | The source text |
+| **Green** | Translated, and not proofread. Usually the LLM wrote it           | The translation |
+| **Blue**  | Proofread: a person wrote it, approved it, or imported it as blue | The translation |
 
-A **suggestion** is a proposed change waiting for review. It does not replace the accepted value
-until a manager or administrator approves it. This lets contributors propose a translation or
-correction without changing what a game downloads.
+**Green translations are ready to ship.** The quality checks passed: the placeholders, the plural forms
+and the length are right. A person can still improve the meaning and the tone later.
 
-The website uses three states:
+Three marks can appear with any color:
 
-| State             | Meaning                                                                                | Default download                                                             |
-| ----------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Red: untranslated | No accepted translation exists.                                                        | Source text, unless the download is configured to omit missing translations. |
-| Green: translated | An accepted translation exists but is not proofread.                                   | The accepted translation.                                                    |
-| Blue: proofread   | A person has approved the translation, saved it directly, or imported it as proofread. | The accepted translation.                                                    |
+- **Outdated**: the source text changed after this translation was made.
+- **Pending**: a suggestion waits for review.
+- **QA**: a [quality check](checks.md) found a problem.
 
-The state is separate from these flags:
+## When your source text changes
 
-- **Outdated** means the accepted translation was made for a different version of the source text.
-- **Pending** means a proposed change is waiting for review.
-- **QA** marks quality errors or stored warnings about meaning, repeated translations, or
-  inconsistent translations. A flag can come from changed source text or constraints, an import
-  with checks overridden, or a later check of accepted text.
+After you change a string, its translations are outdated until something updates them:
 
-A blue translation can be outdated, and a red string can have a pending suggestion. Neither flag
-changes the accepted value. Download options can exclude outdated values. The [website guide](website.md#states-and-colours)
-explains how these states appear in the editor.
+- The LLM translates the new text and replaces the old translation, blue ones too. A proofread
+  translation counts only for the text it was made for.
+- On a server, Quaso sets the blue translation aside. If the old source text comes back, so does its
+  blue translation.
+- The LLM never replaces a blue translation of the current source text.
+- A string you remove disappears from downloads. If it comes back, so do its translations.
 
-## What happens when source text changes
+On a server, each upload starts this work when an LLM key is saved. To turn it off, clear **Automatically
+translate on upload** or **Update outdated translations** in **Settings → AI translation**. With the CLI
+only, it happens when you run `npx quaso translate`.
 
-An upload compares the new files with the current source. Existing translations stay available;
-translations for changed source text become outdated. Removed strings are hidden from current
-downloads rather than treated as new text to translate.
+## Suggestions
 
-With a Gemini or Anthropic key and automatic translation enabled, new and changed strings can create a
-translation job. By default, the job updates outdated translations, blue ones included: proofreading
-holds for the source text it was made for. The outdated blue value is set aside, and comes back,
-blue, if an upload brings that source text back. The LLM never replaces a blue value of the current
-source text. An administrator can turn off updates on upload in **Settings → AI translation**. A
-manually started translation job with outdated work in its scope updates it regardless of that
-setting.
-
-An ordinary upload returns before its translation job finishes. Use `quaso upload --wait` to wait
-for a job created by that upload, or `quaso translate` to start and wait for a job on existing work.
-Read the result: provider errors, quality checks, or a token budget can prevent work from finishing.
+A **suggestion** is a change that a contributor proposes on the website. It does not change the
+translation until a manager approves it, and no download holds it. Managers and administrators save
+translations directly, and those are blue. See [Translate and review](website.md).
 
 ## What a download includes
 
-`quaso download` reads the current accepted values. By default, it includes green and blue translations,
-including outdated ones, and excludes pending suggestions and hidden strings. Set `outdated` to
-`"omit"` in the configuration to leave outdated translations out. You do not need to
-wait for a separate publication step to download an accepted edit.
+By default, `npx quaso download` writes these values:
 
-When a translation is missing, the default is to write source text. The `untranslated: "omit"`
-configuration instead leaves missing translations out so your game can fall back to its source
-files. Refer to [file formats](file-formats.md#missing-translations) for plural, array, and document behavior.
+- The current translation of each string, green or blue, also when it is outdated.
+- The source text for a string with no translation.
+- No suggestions, and no strings that you removed from the source files.
 
-The CLI checks existing translation files for local edits before replacing them. If a file has a
-conflict, it keeps that file and reports what needs review. Import the edits or deliberately choose
-to overwrite them; see [download safety](cli.md#quaso-download). Languages listed in
-`translationsInRepository` are imported on upload. They still take part in downloads, so upload
-their local changes before downloading newer values.
+Two fields of the config file change this. Set `"untranslated": "omit"` to leave out missing translations,
+so your game can fall back on its own. Set `"outdated": "omit"` to leave out outdated ones. See
+[Config file](config-file.md).
 
-Historical downloads with `--at` use retained published file versions. They are a different path
-from current downloads, and their availability depends on the file history settings. Keep release
-files in your own repository if you need to reproduce an older build.
+A download never replaces a translation that you changed in your repository. It keeps the file and lists
+the **local edit**: see [the `download` command](cli.md#quaso-download).
 
-## Choose your release checks
+## Choose your release rules
 
-A completed download does not mean every translation is complete, current, or proofread. Add a
-status check to your build based on your release requirements:
+A download succeeds also when translations are missing. To stop a build in that case, check the status:
 
 ```sh
 npx quaso status --fail-on untranslated,outdated
 ```
 
-This check allows green translations but fails when a string is missing a translation or is
-outdated. Add `green` if every translation must be proofread. A matching condition produces exit
-code 7. The supported conditions are `untranslated`, `outdated`, and `green`; QA findings and pending
-suggestions need a separate review of the status output or a check using `--json`.
+The command ends with exit code 7 when a language in your config file has such a string. Add `green` to
+the list only if a release must wait until people have proofread every string. The check does not count
+suggestions or QA problems.
 
-By default, status displays every language on the instance, but `--fail-on` checks the languages
-in your CLI configuration. `--language` changes that selection. Upload first so that the configured
-languages exist on the instance. Refer to [CLI status](cli.md#quaso-status) for details and to
-[automated builds](add-to-your-game.md#ci) for an example.
+## Terms
 
-## People, keys, and access
+- **Source language**: the language you write your game in. It can be any language.
+- **Target languages**: the languages you translate into.
+- **Instance**, or **server**: one running copy of Quaso. It holds one project.
+- **Placeholder**: a part of a string that your game fills in, such as `{{name}}` or `{name}`.
+  Translations must keep it.
+- **Plural forms**: the variants of a text for different numbers. Each language has its own set. See
+  [Gender, plurals and other variants](variants.md).
+- **Context**: notes that tell the LLM what a file or a string is for. See
+  [Give the LLM context](context-files.md).
+- **Glossary**: the fixed translations of your game's own words. It needs a server.
+- **Reference languages**: proofread translations in other languages that the LLM reads as extra help.
+- **Lock file**: `quaso.lock.json`. Without a server, it records the source text of each translation.
+- **Job**: one run of the LLM over a set of strings on a server.
+- **Tokens**: the units an LLM provider counts and charges for. A short word is about one token.
 
-Each Quaso instance is public. Visitors can read source strings, translations, history, and activity
-without signing in. Creating an account does not by itself grant permission to edit translations.
+## Next steps
 
-The main roles have these responsibilities:
-
-| Role          | Work in Quaso                                                                           |
-| ------------- | --------------------------------------------------------------------------------------- |
-| Contributor   | Suggest translations and corrections for review.                                        |
-| Manager       | Edit and review translations, run translation jobs, and maintain context and terms.     |
-| Administrator | Manage the project, team, settings, API keys, and backups, as well as translation work. |
-
-Language assignments limit contributors and managers. Administrators can work in every language.
-Anyone signed in can create personal API keys in **Account → API keys**. Each key is limited by both
-its scope and its creator's current role. Use an administrator's key for the full CLI workflow:
-`read` permits status and downloads; `upload` also permits source uploads, imports, and translation
-jobs. A manager's upload key can start translation jobs in their assigned languages, but cannot
-upload, import, or download files. Demoting or deleting the creator limits or disables their keys.
-The [website guide](website.md#joining-and-managing-the-team) covers
-joining a team and the full permission rules.
-
-## Source and reference languages
-
-The **source language** defines the uploaded text and file structure. **Target languages** are the
-languages you translate into. The CLI's language list selects which languages it translates and
-downloads; uploads add any of those languages that the instance does not yet have.
-
-**Reference languages** supply additional translations as context for the LLM. Choosing a reference
-language does not change the source language or replace source text during download. Select them
-in the LLM settings when a second language helps explain the intended meaning. Only proofread
-translations of the current source text are sent: a string without one goes with its source text
-alone. The same holds for the identical strings and the neighbours the prompt shows.
-
-## Context, reuse, and meaning checks
-
-Descriptions explain how a string is used. For JSON sources, keep them in adjacent description
-files or configured description keys and upload them with the source. The LLM can report unclear
-source wording so that a developer can add context. See [CLI upload](cli.md#quaso-upload).
-
-**File context** explains what a whole file is, and **folder context** what every file in a folder
-and its subfolders is, such as "Store page texts" for `store/`. Managers write both in **Settings →
-Context**. The LLM reads the contexts of a file's folders, outermost first, then the
-file's own, in the prompt's `%fileContext%`. A folder's context stays when its last file is
-removed, and applies again if files return to it. To give files a folder of their own on the
-instance, set `folder` on their entry of `quaso.config.json`; see [The config file](cli.md#the-config-file).
-
-Optional **translation memory** reuses an accepted translation for an exact matching source,
-kind, and plural form structure. Reused results are green and can still need review for context.
-This option is off by default. A matching translation is also useful context in model requests.
-
-Optional model checks report possible changes in meaning, missing content, or grammar problems.
-They produce warnings for review, rather than proof that a translation is correct. These checks
-are off by default. Glossary tools can suggest terms, and style-guide jobs can draft language
-instructions; a person reviews the results before saving them. The [website guide](website.md)
-explains these tools and the separate editor suggestions.
+- **[Translate your first language](quickstart.md).** Try it with your own files.
+- **[Translate with your team](quickstart-team.md).** The same work with a server.
+- **[Give the LLM context](context-files.md).** Get better green translations.
+- **[Quality checks](checks.md).** What Quaso checks before it keeps a translation.

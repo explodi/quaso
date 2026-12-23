@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Plural rules from the ICU data built into every JavaScript runtime (design §5.2).
+ * Plural rules from the ICU data built into every JavaScript runtime.
  *
  * `Intl.PluralRules(language).resolvedOptions().pluralCategories` lists the categories a
  * language needs; i18next uses the same API at runtime. Runtimes disagree on the order they
@@ -159,7 +159,7 @@ export function pluralCategoryOf(
 
 /**
  * Whether a category covers exactly one number in a language, integers and decimals
- * included, so a form may leave out `{{count}}` (design §5.7). Polish `one` covers only 1;
+ * included, so a form may leave out `{{count}}`. Polish `one` covers only 1;
  * Russian `one` covers 1, 21, 31, …; French `one` covers 0, 1 and 1.5. A `zero` category the
  * language doesn't have natively covers only 0. With `zero`, 0 is left out of every other
  * category: Punjabi `one` covers 0 and 1, but only 1 when the string has a zero form. A

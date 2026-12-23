@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * LLM translation on D1 (S5.8): the demo uploaded with automatic
+ * LLM translation on D1: the demo uploaded with automatic
  * translation, the jobs run by the alarm with the fake translator, every language green,
  * the usage recorded, and the budget pausing jobs.
  */

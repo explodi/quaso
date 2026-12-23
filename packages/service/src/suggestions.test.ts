@@ -72,7 +72,7 @@ test("suggestions: a contributor's translation is pending, and never downloaded"
   expect(history.entries[0].detail).toStrictEqual({ suggestionId: sent.id, kind: "translation" });
 });
 
-test("suggestions: who may send them, and in which languages (ROLE-3)", async () => {
+test("suggestions: who may send them, and in which languages", async () => {
   using instance = await projectService();
   const { service } = instance;
   const { contributor, manager } = team(instance);
@@ -281,7 +281,7 @@ test("suggestions: managers list everyone's, contributors their own", async () =
   expect([detail.source, detail.current, detail.checks]).toStrictEqual(["Play", null, []]);
 });
 
-test("review: approving writes blue with author and approver, and supersedes the rest (STR-5)", async () => {
+test("review: approving writes blue with author and approver, and supersedes the rest", async () => {
   using instance = await projectService();
   const { service } = instance;
   const { contributor, other, manager } = team(instance);
@@ -614,7 +614,7 @@ test("review: approving refuses to overwrite a newer blue, but may replace a new
   ]);
 });
 
-test("review: a suggestion made for older English is approved outdated (STR-4)", async () => {
+test("review: a suggestion made for older English is approved outdated", async () => {
   using instance = await projectService();
   const { service } = instance;
   const { contributor, manager } = team(instance);

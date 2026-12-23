@@ -50,7 +50,7 @@ test("rate limits: check refuses with 429 and the seconds to wait", async () => 
   expect(error.message).toBe("Too many requests. Try again in 20 minutes.");
 });
 
-test("rate limits: the rules of design §8", () => {
+test("rate limits: the rules", () => {
   expect(RATE_RULES.signInPerIp).toStrictEqual({ limit: 10, windowMs: 60_000 });
   expect(RATE_RULES.signInPerAccount).toStrictEqual({ limit: 5, windowMs: 60_000 });
   expect(RATE_RULES.emailPerAddress).toStrictEqual({ limit: 3, windowMs: 3_600_000 });

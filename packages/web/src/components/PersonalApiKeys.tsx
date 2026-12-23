@@ -58,10 +58,9 @@ export function PersonalApiKeys() {
     <section className="management-section account-keys">
       <H2 ui>API keys</H2>
       <p>
-        The Quaso CLI signs in with an API key: put it in <code>QUASO_API_KEY</code>, in your
-        environment or a <code>.env</code> file next to <code>quaso.config.json</code>. A key never
-        does more than you may do: it follows your role, and stops working if your account is
-        deleted.
+        The Quaso CLI signs in with an API key: put it in the <code>QUASO_API_KEY</code> environment
+        variable. A key never does more than you may do: it follows your role, and stops working if
+        your account is deleted.
       </p>
       {commands.length > 0 ? (
         <p>

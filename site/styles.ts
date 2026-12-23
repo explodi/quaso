@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-/** Static CSS bundling: keep the site JavaScript-free and its assets relative at any base path. */
+/** Static CSS bundling: assets stay relative, so the site works at any base path. */
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";

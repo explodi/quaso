@@ -78,6 +78,8 @@ test("security headers: on every response, and the CSP on HTML", () => {
   expect(json.get("X-Content-Type-Options")).toBe("nosniff");
   expect(json.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
   expect(json.get("X-Frame-Options")).toBe("DENY");
+  expect(json.get("Cross-Origin-Opener-Policy")).toBe("same-origin");
+  expect(json.get("Permissions-Policy")).toBe("camera=(), geolocation=(), microphone=()");
   expect(json.get("Content-Security-Policy")).toBe(null);
 
   const html = new Headers({ "Content-Type": "text/html; charset=UTF-8" });

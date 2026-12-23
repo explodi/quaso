@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * A small schema module (design §5.1): declare a schema once, and get a validator with
+ * A small schema module: declare a schema once, and get a validator with
  * precise error paths, a TypeScript type (`Infer<typeof schema>`) and a JSON Schema.
  *
  * ```ts

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Sessions (design §5.8, S6.2): random 256-bit IDs, stored as SHA-256 hashes, valid for 30
+ * Sessions: random 256-bit IDs, stored as SHA-256 hashes, valid for 30
  * days after the last use. The server keeps the ID in its cookie, next to a signed token it
  * checks itself, and asks `resolveSession` only when that token expires (hourly).
  */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-import { assert, expect, test } from "vitest";
 /** The CLI's build, development and end-to-end scripts. */
+import { assert, expect, test } from "vitest";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -31,22 +31,37 @@ test("checkBundle doesn't take a method named require for an import", () => {
   expect(checkBundle('permissions.require("upload");')).toStrictEqual([]);
 });
 
-test("packageJson: one bin, no dependencies, Node 22, the repository when known", () => {
+test("packageJson: one bin, no dependencies, the oldest Node.js with node:sqlite", () => {
   const pkg = packageJson("@acme/quaso-cli", "1.2.3");
   expect(pkg.name).toBe("@acme/quaso-cli");
   expect(pkg.version).toBe("1.2.3");
   expect(pkg.bin).toStrictEqual({ quaso: "quaso.mjs" });
   expect(pkg.type).toBe("module");
-  expect(pkg.engines).toStrictEqual({ node: ">=22" });
+  expect(pkg.engines).toStrictEqual({ node: ">=22.13" });
   expect(pkg.license).toBe("MIT");
-  assert(!("dependencies" in pkg));
-  assert(!("repository" in pkg));
-  expect(packageJson("@acme/quaso-cli", "1.2.3", "acme/quaso").repository).toStrictEqual({
+  expect(pkg).not.toHaveProperty("dependencies");
+  assert(HEADER.startsWith("#!/usr/bin/env node\n// SPDX-License-Identifier: MIT\n"));
+});
+
+test("packageJson: links to the repository and the homepage that build it", () => {
+  const pkg = packageJson("@acme/quaso-cli", "1.2.3", {
+    repository: "acme/quaso",
+    homepage: "https://quaso.acme.test",
+  });
+  expect(pkg.repository).toStrictEqual({
     type: "git",
     url: "git+https://github.com/acme/quaso.git",
     directory: "packages/cli",
   });
-  assert(HEADER.startsWith("#!/usr/bin/env node\n// SPDX-License-Identifier: MIT\n"));
+  expect(pkg.bugs).toStrictEqual({ url: "https://github.com/acme/quaso/issues" });
+  expect(pkg.homepage).toBe("https://quaso.acme.test");
+});
+
+test("packageJson: no links when the build doesn't know them", () => {
+  const pkg = packageJson("@acme/quaso-cli", "1.2.3");
+  expect(pkg).not.toHaveProperty("repository");
+  expect(pkg).not.toHaveProperty("bugs");
+  expect(pkg).not.toHaveProperty("homepage");
 });
 
 test("npm run cli: the development server and key, unless set", async () => {

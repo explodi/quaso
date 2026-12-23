@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The migration runner (design §5.3): the database knows its schema version (`meta`
+ * The migration runner: the database knows its schema version (`meta`
  * `schema_version`) and migrates itself forward when the service starts.
  */
 import { getMeta, setMeta } from "./db.ts";
@@ -57,7 +57,7 @@ export async function migrate(sql: SyncSql, options: MigrateOptions = {}): Promi
 function requireDatabaseGeneration(generation: unknown): void {
   if (generation === "beta-2") return;
   throw new Error(
-    "This database is from Beta 1 (1.0.0-rc.1), which this version of Quaso can't open. " +
+    "This database is from Beta 1, which this version of Quaso can't open. " +
       "Start a fresh instance with an empty data folder and import your translation files instead.",
   );
 }

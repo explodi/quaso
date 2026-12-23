@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * LLM usage (design §5.6, LLM-7): every request to the provider is a row of `llm_requests`,
+ * LLM usage: every request to the provider is a row of `llm_requests`,
  * with its model, tokens, duration and outcome. The usage page reads totals per UTC day or
  * month, by language and by model, and the optional monthly token budget pauses jobs.
  */

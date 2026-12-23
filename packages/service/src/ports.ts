@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The ports (design §3): the only ways the service reaches its runtime. Each has two
+ * The ports: the only ways the service reaches its runtime. Each has two
  * implementations, one in the Node server (local storage) and one in the Durable Object
  * (Cloudflare storage), and the same test cases run against both.
  */
@@ -14,7 +14,7 @@ export type SqlRow = Record<string, SqlValue>;
 /**
  * Synchronous port for service operations awaiting the batch conversion (B2.4–B2.6).
  *
- * Rules for SQL the service writes, so that both implementations accept it (design §5.3):
+ * Rules for SQL the service writes, so that both implementations accept it:
  * - no `BEGIN`, `COMMIT`, `ROLLBACK` or `SAVEPOINT`: use `transaction()`;
  * - no PRAGMAs (the adapters set what they need);
  * - at most `SQL_MAX_PARAMS` bound parameters per statement, so bulk writes go in chunks
@@ -77,7 +77,7 @@ export interface Store {
 export const SQL_MAX_PARAMS = 100;
 
 /**
- * Wakes the service up later (design §5.6): a timer in the server, whose next wake-up is
+ * Wakes the service up later: a timer in the server, whose next wake-up is
  * stored in the database, or a Durable Object alarm. When the time comes, the host calls
  * `service.alarm()`.
  */

@@ -173,13 +173,15 @@ function formatChoices(choices: readonly string[]): string {
 
 function unknownOption(arg: string, specs: readonly OptionSpec[], command: string | null) {
   const names = specs.map((spec) => `--${spec.name}`);
-  const close = names
+  const similar = names
     .map((name) => ({ name, distance: editDistance(arg, name) }))
     .filter((candidate) => candidate.distance <= 2)
-    .sort((a, b) => a.distance - b.distance)[0];
+    .sort((a, b) => a.distance - b.distance)[0]?.name;
+  // `--lang` is far from `--language` in letters, but starts it.
+  const close = similar ?? names.find((name) => arg.length > 3 && name.startsWith(arg));
   const where = command === null ? "quaso" : `quaso ${command}`;
   const hint = close
-    ? `Did you mean ${close.name}? Run ${where} --help for the options.`
+    ? `Did you mean ${close}? Run ${where} --help for the options.`
     : `Run ${where} --help for the options.`;
   return usageError(`Unknown option ${arg}.`, { hint });
 }

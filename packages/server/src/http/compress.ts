@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /**
- * Gzip for text responses (S2.5: a compressed download; design §5.12). `serveHttp` doesn't
- * compress responses itself, and neither does the Caddyfile, so the server does it: JSON,
+ * Gzip for text responses (a compressed download). `serveHttp` doesn't
+ * compress responses itself, and neither does Caddy in compose.yaml, so the server does it: JSON,
  * HTML, JavaScript, CSS, SVG and other text, when the client accepts gzip.
  */
 import { mergeVary } from "./headers.ts";

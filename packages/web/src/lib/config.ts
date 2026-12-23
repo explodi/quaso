@@ -2,7 +2,7 @@
 import type { Fetch } from "@quaso/core";
 /**
  * The website's settings, read once from `/config.json`, which the server serves next to
- * the website (design §5.12). Today it only holds the API's address: by default the API is
+ * the website. Today it only holds the API's address: by default the API is
  * on the same origin, under `/api/v1`, and a deployment that serves the website separately
  * can point it elsewhere.
  */

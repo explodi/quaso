@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Waiting for an LLM job (design §5.10, S5.6): `quaso translate` and `quaso upload --wait`
+ * Waiting for an LLM job: `quaso translate` and `quaso upload --wait`
  * poll `GET /jobs/{id}` every 2 seconds, report progress on stderr, and end with the job's
  * outcome. Strings that failed are listed with local paths, as `file › key (lang): reason`,
  * and make the exit code 6, like a job that failed, was cancelled or paused.

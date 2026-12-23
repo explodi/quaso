@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Suggestions and review (design §5.4, §5.8; STR-2, STR-5, WEB-4): contributors send
+ * Suggestions and review: contributors send
  * translations, corrections and "looks good"; managers approve or reject them, one or many
  * at a time. Approving writes the value blue through the single write path, with the
  * suggestion's author and the reviewer as approver, and supersedes the other pending
@@ -236,7 +236,7 @@ export interface SuggestInput {
 }
 
 /**
- * Sends a pending change (STR-2): a translation for a red string, a correction for a green
+ * Sends a pending change: a translation for a red string, a correction for a green
  * or blue one, or "looks good" (`approval`, without a value) for a green one. The kind
  * follows the string's state: a "translation" of a string translated meanwhile at the same
  * revision is a correction, and a correction that repeats a green text is a "looks good".
@@ -856,7 +856,7 @@ function parseCursor(cursor: string | undefined): number {
 // Review
 
 /**
- * Approves or rejects suggestions (WEB-4), each on its own: one that can't be approved (its
+ * Approves or rejects suggestions, each on its own: one that can't be approved (its
  * checks fail against the current English, it is no longer pending, its language isn't
  * the reviewer's, the translation changed since in a way approving would lose) goes to
  * `failed`, and the rest proceed. One activity row for the call.
@@ -1168,9 +1168,9 @@ function reject(
 
 /**
  * Whether approving a pending suggestion would lose a change made after it was sent
- * (design §5.8: a change based on an older revision fails with 409): the translation
+ * (a change based on an older revision fails with 409): the translation
  * changed since, and it is now a person's approved (blue) text, or the suggestion vouches
- * for ("looks good") or updates (the LLM's proposal, LLM-4) the exact text it saw. A
+ * for ("looks good") or updates (the LLM's proposal) the exact text it saw. A
  * person's translation or correction may still replace a newer green, or deleted, one: that
  * is what approving it means.
  */
@@ -1335,7 +1335,7 @@ function suggestionApproval(
       event: "suggestion_approved",
       detail,
       // Made for the English the author saw: approved after the English changed, it stays
-      // outdated (STR-4).
+      // outdated.
       sourceHash: row.source_hash,
     },
     checks,

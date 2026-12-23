@@ -268,7 +268,7 @@ export function EditorPage() {
     }
   };
 
-  // The keyboard shortcuts (S7.6), for the whole page.
+  // The keyboard shortcuts, for the whole page.
   const handlers = useRef({ go, goToDo, help: () => setHelp(true) });
   handlers.current = { go, goToDo, help: () => setHelp(true) };
   useEffect(() => {

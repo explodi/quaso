@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: MIT
-import type { Fetch } from "@quaso/core";
 /**
  * What a command runs with: its arguments, the folder, the environment, the output, and the
  * project and server client, loaded when first asked for.
  */
+import type { Fetch } from "@quaso/core";
 import type { OptionSpec, ParsedArgs } from "./args.ts";
 import { apiKey, loadProject, type Project, serverUrl } from "./config.ts";
 import { CliError, type ExitCode, type Problem } from "./errors.ts";
 import { collectSources, type Sources } from "./files.ts";
 import { ApiClient } from "./http.ts";
-import type { ProviderFactory } from "./local.ts";
+import type { ProviderFactory } from "./local_instance.ts";
 import type { Env, Output } from "./output.ts";
 
 /** What a command returns: its exit code, its `--json` result, and its text for stdout. */

@@ -1,91 +1,115 @@
-# Working on the Cloudflare package
+# Cloudflare
 
-Develop and test the Cloudflare deployment in `packages/cloudflare`, an optional package in the npm
-workspace. It uses Wrangler to run the Worker and Vitest to test it in the `workerd` runtime. You
-can work on core, the CLI or website without running the Cloudflare tools; use them when your change
-affects this deployment.
+The `packages/cloudflare` package runs the Quaso server on Cloudflare. This page covers how to run it on your
+computer, how to test it, and which rules to keep. You need it only for a change to this package or to shared
+database code. To deploy Quaso, see [Deploy on Cloudflare](../deploy-cloudflare.md).
 
-## The request path
+## Run it on your computer
 
-The Worker receives the public request. For paths outside `/api`, `/auth`, `/files`, `/healthz` and
-`/schema`, `GET` and `HEAD` normally load the website from the Worker's static assets (the Vite
-build, `src/website.ts`) with the server's security headers. `/wake` says whether the server is
-ready, and starts it if needed. The website and CLI poll this route to show startup progress.
-Anonymous cacheable reads can end at the Worker, and published files (`/files/…`) are served
-straight from D1 metadata and R2 bytes without starting the container. Other requests go to the
-Quaso container, which runs the same server image as Docker Compose. The server owns the service
-logic: accounts, permission checks, translations, LLM jobs and the nightly R2 export. It reaches
-storage through two private outbound hosts that the container controller registers:
-`d1.quaso.internal` (`src/d1_handler.ts`, SQL batches against the `DB` binding) and
-`r2.quaso.internal` (`src/r2_handler.ts`, objects in the `BACKUPS` bucket). The public Worker
-returns 404 for the private API paths.
-
-`QuasoContainer` (`src/container.ts`) is the container controller, a Durable Object that holds no
-project data. It starts the server once for everyone who waits (`/wake` and requests alike), and
-remembers how long the last start took for the progress bar. Before letting the container sleep it
-asks the server's `/healthz` whether it is `busy` and when its `nextWakeUp` is, and schedules a
-wake-up for it: LLM jobs and the nightly export depend on that, so preserve both when changing
-scheduling. Enter a Gemini or Anthropic key in **Settings**; D1 stores it with the other project settings. The
-container keeps no lasting project data on its disk.
-
-The controller also stores the Worker deployment ID when it starts the server. After a deployment,
-it stops an older server on a request with no other requests in progress, but only if `/healthz`
-reports `busy: false`. It waits for the stop before starting with the deployed image and settings.
-Keep this check when changing startup: continuous use must not leave the old server running
-indefinitely, and a restart must not cut off an LLM job or export.
-
-## Run locally
-
-From the repository root, with Docker running:
+You need the [development environment](README.md) and Docker, but no Cloudflare account. Copy the file with the
+local settings, then start:
 
 ```sh
-npm ci
 cp packages/cloudflare/.dev.vars.example packages/cloudflare/.dev.vars
-```
-
-Set `SECRET_KEY` to the output of `openssl rand -hex 32`. Also uncomment `SETUP_KEY` and set it to
-the output of `openssl rand -hex 16`; the server needs it to allow first setup. Enter a Gemini or Anthropic key
-in **Settings** after setup if you want real translation. Then run:
-
-```sh
 npm run cf:dev
 ```
 
-Open <http://localhost:8787/setup> and create the first administrator with your setup key. Wrangler
-builds the container from `deploy/Dockerfile`; the build time depends on the host and image cache.
-D1 and R2 are Wrangler's local simulations, kept in its ignored state directory. D1 Time Travel
-needs a deployed database and is unavailable locally.
+Wrangler builds the container from `deploy/Dockerfile`, and runs D1 and R2 on your computer. Open
+<http://localhost:8787/setup> and enter the setup key from `.dev.vars`.
 
-The top level of `wrangler.jsonc` is for local work. The deployment tasks select a named
-environment: `cf:setup` and `cf:deploy` generate a temporary configuration from the `staging` or
-`production` template and the operator's `quaso.cloudflare.jsonc` (`scripts/instance_config.ts`),
-`cf:deploy` requires `--env`; `cf:setup` asks for the environment if it is missing. See
-[deployment](../deploy-cloudflare.md) for accounts, domains and secrets.
+The file `packages/cloudflare/wrangler.jsonc` is only for this work. People who deploy Quaso get
+`deploy/cloudflare/wrangler.jsonc`. If you change a binding or a compatibility setting, change both files.
 
-## Types, fixtures and tests
+## Test a change
+
+Run one test file while you work, and all checks before you open a pull request. Neither needs Docker or an
+account:
 
 ```sh
-npm run cf:types
-npm run cf:fixtures
+npm run cf:test -- test/controller.test.ts
 npm run cf:check
 ```
 
-After changing `wrangler.jsonc`, commit regenerated `worker-configuration.d.ts`. After changing
-shared behavior, review and commit the fixture from `packages/cloudflare/scripts/fixtures.ts`.
-`cf:check` checks both generated outputs, compiles the package, runs its tests in workerd, and
-bundles the Worker without deploying it. Tests compare the same service scenario with local SQLite.
+`npm run cf:check` compares the generated files, checks the types, runs the tests in Cloudflare's runtime, and
+builds the npm package. After some changes, you must write a generated file again:
 
-Keep service and core portable: no runtime-specific imports, such as `node:`, in their production code. Worker
-modules may export only supported handlers and classes. The D1 adapter
-(`packages/service/src/adapters/d1_sql.ts`) sends each commit as one batch, guarded by the database
-revision. Use the asynchronous `Sql.read`, `Sql.commit` and `Sql.migrate` methods and the retry
-helper in `packages/service/src/write.ts`. The older `SyncSql.transaction` API is for local
-synchronous callers; it is not the D1 write path.
+| You changed                                          | Run this              |
+| ---------------------------------------------------- | --------------------- |
+| `packages/cloudflare/wrangler.jsonc`                 | `npm run cf:types`    |
+| Shared behavior that `test/scenario.ts` goes through | `npm run cf:fixtures` |
 
-## Rollout compatibility
+Look at the difference before you commit it. The tests run a stand-in for the container, so they do not cover the
+real start, sleep and image download on Cloudflare. The [staging server](testing.md#test-each-release-on-cloudflare)
+covers these.
 
-A Worker becomes active before all containers update. The private D1 and R2 handlers must accept the
-previous server release during this overlap, and read retries must remain safe. Retry a failed write
-only when the write protocol proves that doing so is safe. Schema migrations run when the server
-starts. Test restored and upgraded databases as well as brand-new ones. See
-[operations](../operations.md) for recovery.
+## Test the npm package
+
+The published package holds the built Worker, the website and the example files from `deploy/cloudflare`. Build it
+with the name of a Docker Hub image, and pack it:
+
+```sh
+QUASO_IMAGE=<owner>/quaso npm run build:cloudflare
+npm pack --pack-destination /tmp ./packages/cloudflare/dist
+```
+
+Then follow the steps of the guide in an empty folder outside the repository, with the packed file in place of the
+package name. The last command shows what a deploy would upload, and uploads nothing:
+
+```sh
+npm install --save-exact /tmp/quaso-i18n-cloudflare-*.tgz
+cp node_modules/@quaso-i18n/cloudflare/example/* .
+npx wrangler deploy --dry-run --containers-rollout none
+```
+
+The workflow `cloudflare.yml` runs the same steps for each pull request.
+
+## How a request travels
+
+The Worker in `src/worker.ts` receives every request and chooses who answers:
+
+| Path                                   | Who answers                                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `/files/…`                             | The Worker, from D1 and R2 (`src/files.ts`)                                                       |
+| `/api`, `/auth`, `/healthz`, `/schema` | The server in the container. The Worker keeps public answers for a short time (`src/cache.ts`)    |
+| `/wake`                                | The Worker: it says whether the server is ready, and starts it. The website and the CLI ask this. |
+| Every other page                       | The Worker, from the built website (`src/website.ts`)                                             |
+
+The server has no Cloudflare key. It reaches its storage through two addresses that exist only inside the container:
+`d1.quaso.internal` (`src/d1_handler.ts`) and `r2.quaso.internal` (`src/r2_handler.ts`).
+
+`QuasoContainer` in `src/container.ts` is the Durable Object that starts and stops the container. It holds no project
+data.
+
+## Rules to keep
+
+- **A sleeping server must wake for its work.** Before the controller stops the server, it asks `/healthz` whether
+  the server is busy and when its next work is due. Translation jobs and the nightly backup depend on this.
+- **A deploy must not interrupt work.** The controller stops a server from an earlier deploy only when no other
+  request is open and the server is not busy.
+- **Two versions run at the same time during a deploy.** The new Worker is active before the container updates. The
+  D1 and R2 handlers must accept requests from the previous version.
+- **A failed write is sent again only when that is safe.** The adapter in
+  `packages/service/src/adapters/d1_sql.ts` sends each change as one group, and the database's revision number
+  protects it. Use `Sql.read`, `Sql.commit` and `packages/service/src/write.ts`.
+- **`core` and `service` import no `node:` modules**, because the Worker runs them too.
+
+## Use a server from the `cf:setup` script
+
+The `npm run cf:setup` command in earlier versions of the repository chose other names. To keep such a server,
+[copy the example files](../deploy-cloudflare.md#deploy), and set these values before you deploy:
+
+| Setting in `wrangler.jsonc`        | Production                                   | Staging                                |
+| ---------------------------------- | -------------------------------------------- | -------------------------------------- |
+| `name`                             | `quaso-production`                           | `quaso-staging`                        |
+| `database_name`                    | `quaso-production`                           | `quaso-staging`                        |
+| `bucket_name`                      | `quaso-production-store`                     | `quaso-staging-store`                  |
+| `name` in `containers`, a new line | `quaso-production-quasocontainer-production` | `quaso-staging-quasocontainer-staging` |
+
+Also set your domain in `routes`. If you used the `--name` option, your file `quaso.cloudflare.jsonc` holds the
+real names. Without the last line in the table, the deploy stops at the container.
+
+## Next steps
+
+- **[Testing](testing.md).** The other tests, and what they need.
+- **[Architecture](architecture.md).** How the service, the server and the storage work together.
+- **[Cloudflare reference](../cloudflare-reference.md).** The settings, as people who deploy Quaso see them.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The fake translator (design §5.6, LLM-8), for development, tests and demos: it
+ * The fake translator, for development, tests and demos: it
  * "translates" by marking the English in a recognisable way, `[Ŵéļçöɱé {{name}}]`, keeping
  * every placeholder, `⟦n⟧` token and number exactly, and gives every plural form the request
  * asks for. With it, upload, automatic translation, review and download work offline, for

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The project's settings (design §5.3): one row of JSON, validated with `ProjectSettings`
+ * The project's settings: one row of JSON, validated with `ProjectSettings`
  * from core. Fields a stored row lacks (after an upgrade, say) come from the defaults.
  */
 import { DEFAULT_SYNTAX, formatIssue, ProjectSettings, sha256Hex, validate } from "@quaso/core";
@@ -13,7 +13,7 @@ import { DEFAULT_FILE_HISTORY_DAYS } from "./file_retention.ts";
 import { DEFAULT_BACKUP_DAYS } from "./stored_backups.ts";
 
 /**
- * The default prompt for LLM translation (design §5.6), with the `%placeholders%` of
+ * The default prompt for LLM translation, with the `%placeholders%` of
  * `PROMPT_PLACEHOLDERS`, stable parts first so that the provider's prompt caching can reuse
  * them: the fixed rules, then the project's and the language's instructions (the system
  * instruction, above the line `---STRINGS---`), then the file, the optional context, the
@@ -80,12 +80,12 @@ An instruction for this run, which comes before the others:
 /**
  * The SHA-256 of earlier releases' default templates. An instance stores its template with
  * its settings; one still on an earlier default gets the current one, because nobody
- * chose it (Sprint 2's first version: `%%` notes and `---STRINGS---` came later).
+ * chose it (the first one had no `%%` notes and no `---STRINGS---`).
  */
 const FORMER_DEFAULT_TEMPLATES: ReadonlySet<string> = new Set([
   "4a42ac32eaba16ffacf8395e2139a0a842818371fab927f8486f7f8f4e9e3efa",
   "ee61100deabdfb66dfc1d7474616daa9a2cad89af0d243d8c2db508606cb4f40",
-  // 1.0.0-rc.2: placeholders in double braces only, before strings listed their placeholders.
+  // Placeholders in double braces only, before strings listed their placeholders.
   "7f85ce5e9898d75b85dc312ae5e1be3dd152fd183dbeda8cf2ade919a9e3fbcd",
   // Before optional placeholders.
   "7fb7e2700f9568166df8aa662c9406ae329273a391a1077aa080066b3fb0bca4",

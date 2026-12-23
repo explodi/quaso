@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The HTTP API's contract (design §5.11): request schemas, which the server validates and
+ * The HTTP API's contract: request schemas, which the server validates and
  * the OpenAPI document is generated from, and response types, which the CLI and the
  * website use. Paths are relative to `/api/v1`.
  *
@@ -296,7 +296,7 @@ export interface StringsQueue {
 export interface TranslationInfo {
   value: TextValue;
   colour: Colour;
-  /** Made for older English (STR-4). */
+  /** Made for older English. */
   outdated: boolean;
   /** Goes up on every change; writes send it back (409 on a mismatch). */
   revision: number;
@@ -527,7 +527,7 @@ export interface UploadResult {
   removed: KeyRef[];
   restored: KeyRef[];
   renamed: { file: string; from: string; to: string }[];
-  /** A removed key and an added key with the same English: probably a rename (STR-6). */
+  /** A removed key and an added key with the same English: probably a rename. */
   renameSuggestions: { file: string; from: string; to: string }[];
   /** Files hidden because a full upload didn't include them. */
   hiddenFiles: string[];
@@ -541,7 +541,7 @@ export interface UploadResult {
   settings: string[];
   /** Things to know that didn't stop the upload, such as a limit for a key that doesn't exist. */
   warnings: string[];
-  /** The automatic translation job this upload queued (LLM-3), if any. */
+  /** The automatic translation job this upload queued, if any. */
   job: { id: number } | null;
   revision: number;
 }
@@ -677,10 +677,7 @@ export const JobScope = s.object({
   languages: s.array(LanguageTag).optional().describe("Default: every language"),
   files: s.array(FilePath).optional().describe("Default: every file"),
   strings: s.array(Id, { maxItems: 5000 }).optional().describe("Only these strings"),
-  retranslate: s
-    .boolean()
-    .optional()
-    .describe("Also re-translate green strings (never blue ones, LLM-4)"),
+  retranslate: s.boolean().optional().describe("Also re-translate green strings (never blue ones)"),
   qa: s
     .boolean()
     .optional()
@@ -927,7 +924,7 @@ export const UpdateStringRequest = s.object({
 });
 export type UpdateStringRequest = Infer<typeof UpdateStringRequest>;
 
-/** `POST /renames` (administrators): moves translations and history to a new key (STR-6). */
+/** `POST /renames` (administrators): moves translations and history to a new key. */
 export const RenameRequest = Rename.extend({ file: FilePath });
 export type RenameRequest = Infer<typeof RenameRequest>;
 
@@ -959,7 +956,7 @@ export interface UserInfo {
   displayName: string;
   avatarUrl: string | null;
   role: Role;
-  /** The languages the role is limited to (ROLE-3), or null for all. */
+  /** The languages the role is limited to, or null for all. */
   languages: string[] | null;
   emailVerified: boolean;
   hasPassword: boolean;
@@ -973,7 +970,6 @@ export interface SessionInfo {
   user: UserInfo | null;
   /** No administrator yet: the setup page creates one. */
   setupRequired: boolean;
-  setupKeyConfigured?: boolean;
   /** A development instance (`npm run dev`), with the one-click login. */
   dev: boolean;
   providers: {
@@ -1364,7 +1360,7 @@ export interface IcuConversionResult {
 }
 
 /**
- * `GET /backup?format=json`: the whole instance (OPS-2). Every table's rows, as objects by
+ * `GET /backup?format=json`: the whole instance. Every table's rows, as objects by
  * column name; blobs as `{ "$base64": "…" }`. Sessions, email tokens and secrets are left out.
  */
 export interface BackupDocument {
@@ -1434,7 +1430,7 @@ export interface AdminInfo {
 }
 
 // =======================================================================================
-// Later: glossary, comments, language requests (LATER-1 to LATER-3)
+// Later: glossary, comments, language requests
 
 export interface GlossaryTerm {
   id: number;

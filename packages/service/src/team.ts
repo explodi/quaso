@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Volunteers and the team (design §5.8, ROLE-1 to ROLE-3, S6.6): volunteer requests and
+ * Volunteers and the team: volunteer requests and
  * their review, members and their roles and languages, and invite links.
  */
 import {
@@ -260,7 +260,7 @@ export function reviewVolunteer(
       { kind: "volunteer", userId, approved: true, role, languages },
     );
   } else {
-    // No activity row: the feed is public, and a refusal is nobody else's business (§8).
+    // No activity row: the feed is public, and a refusal is nobody else's business.
     ctx.sql.run("UPDATE users SET volunteer_status = 'rejected' WHERE id = ?", userId);
     ctx.logger.info("Volunteer request declined", { userId, by: reviewer.id });
   }
@@ -373,7 +373,7 @@ const APPROVED = "Volunteer approved: ";
 const DECLINED = "Volunteer request declined: ";
 
 /**
- * On account deletion (OPS-3): the volunteer's name leaves the activity feed too, replaced
+ * On account deletion: the volunteer's name leaves the activity feed too, replaced
  * with `name` ("Deleted user") in the approvals of their requests (and the refusals, which
  * earlier versions recorded too).
  */
@@ -431,7 +431,7 @@ export function updateMember(
   const role: Role = change.role ?? user.role;
   if (user.role === "administrator" && role !== "administrator") {
     refuseLastAdministrator(ctx);
-    // Removing a role takes effect at once (design §5.8): so do the invites they made.
+    // Removing a role takes effect at once: so do the invites they made.
     revokeInvitesBy(ctx, userId);
   }
   const languages =
@@ -592,7 +592,7 @@ export type InviteRow = {
 export const INVITE_COLUMNS =
   "id, role, languages, created_by, created_at, expires_at, used_at, used_by, revoked_at";
 
-/** A single-use invite link that gives whoever signs up with it a role (ROLE-1). */
+/** A single-use invite link that gives whoever signs up with it a role. */
 export function createInvite(
   ctx: Context,
   actor: Author,

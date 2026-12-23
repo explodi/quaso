@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runInDurableObject } from "cloudflare:test";
-import { sha256Hex } from "@quaso/core";
 import { Container } from "@cloudflare/containers";
 import { QuasoContainer, START_LIMITS, TYPICAL_START_MS } from "../src/container.ts";
 import { env, freshObject } from "./env.ts";
+const ADDRESS = "https://quaso.mygame.workers.dev/wake";
 const NOW = Date.UTC(2026, 9, 3, 12);
 function controller(health: unknown, status = 200) {
   const calls = {
@@ -15,7 +15,8 @@ function controller(health: unknown, status = 200) {
     scheduled: [] as { at: number; name: string }[],
   };
   const instance = Object.assign(Object.create(QuasoContainer.prototype), {
-    ctx: { storage: { get: async () => false } },
+    ctx: { storage: { get: async () => undefined } },
+    env: {},
     async containerFetch() {
       calls.fetched++;
       return Response.json(health, { status });
@@ -71,62 +72,18 @@ describe("controller sleep and wake-up hooks", () => {
       await env.BACKUPS.delete(key);
     }
   });
-  it("drains an already-starting request before its final restore stop and blocks scheduled starts", async () => {
-    await runInDurableObject(freshObject(), async (_object, ctx) => {
-      const { instance, calls } = controller({ ok: true, busy: true, nextWakeUp: NOW });
-      let finish: (response: Response) => void = () => {};
-      const pending = new Promise<Response>((resolve) => {
-        finish = resolve;
-      });
-      const runtime = { running: true };
-      Object.assign(instance, {
-        ctx: { storage: ctx.storage, container: runtime },
-        requests: new Set([pending]),
-      });
-      vi.spyOn(instance, "stop")
-        .mockImplementationOnce(async () => {
-          calls.stopped++;
-          expect(await ctx.storage.get("restorePaused")).toBe(true);
-          finish(new Response());
-        })
-        .mockImplementationOnce(async () => {
-          calls.stopped++;
-          runtime.running = false;
-        });
-      await instance.pauseForRestore("owner");
-      expect(calls.stopped).toBe(2);
-      expect(await ctx.storage.get("restoreOwner")).toBe(sha256Hex("owner"));
-      await instance.wake();
-      await instance.onActivityExpired();
-      expect(calls.fetched).toBe(0);
-      expect(calls.renewed).toBe(0);
-      expect(calls.scheduled).toEqual([]);
-      await instance.resumeAfterRestore("owner");
-      expect(await ctx.storage.get("restorePaused")).toBeUndefined();
-    });
-  });
-  it("a failed stop keeps its durable pause and rejects another restore's ownership", async () => {
-    await runInDurableObject(freshObject(), async (_object, ctx) => {
-      const { instance } = controller({});
-      const runtime = {
-        running: true,
-        monitor: async () => {
-          throw new Error("Still running");
-        },
-      };
-      Object.assign(instance, {
-        ctx: { storage: ctx.storage, container: runtime },
-        requests: new Set(),
-      });
-      await expect(instance.pauseForRestore("owner")).rejects.toThrow("Still running");
-      expect(await ctx.storage.get("restorePaused")).toBe(true);
-      await expect(instance.pauseForRestore("other")).rejects.toThrow("Another restore");
-      await expect(instance.resumeAfterRestore("other")).rejects.toThrow("does not own");
-      expect(await ctx.storage.get("restoreOwner")).toBe(sha256Hex("owner"));
-      await instance.resumeAfterRestore("recovery", true);
-      expect(await ctx.storage.get("restorePaused")).toBeUndefined();
-      expect(await ctx.storage.get("restoreOwner")).toBeUndefined();
-    });
+  it("a paused deployment stops the server, says when it has exited and starts nothing", async () => {
+    const { instance, calls } = controller({ ok: true, busy: true, nextWakeUp: NOW });
+    const runtime = { running: true };
+    Object.assign(instance, { ctx: { container: runtime }, env: { QUASO_PAUSED: "true" } });
+    expect(await instance.startupStatus(ADDRESS)).toEqual({ state: "paused", stopped: false });
+    runtime.running = false;
+    expect(await instance.startupStatus(ADDRESS)).toEqual({ state: "paused", stopped: true });
+    await instance.wake();
+    await instance.onActivityExpired();
+    expect(calls.stopped).toBe(3);
+    expect(calls.fetched).toBe(0);
+    expect(calls.scheduled).toEqual([]);
   });
   it("keeps busy work awake and replaces its scheduled wake-up", async () => {
     vi.spyOn(Date, "now").mockReturnValue(NOW);
@@ -166,6 +123,20 @@ describe("controller sleep and wake-up hooks", () => {
     expect(calls.stopped).toBe(0);
     expect(calls.renewed).toBe(1);
     expect(calls.scheduled).toEqual([{ at: NOW + 60_000, name: "wake" }]);
+  });
+  it("logs a server of another version, and lets it sleep as usual", async () => {
+    const logged = vi.spyOn(console, "error").mockReturnValue();
+    const { instance, calls } = controller({
+      ok: true,
+      version: "0.9.7",
+      busy: false,
+      nextWakeUp: null,
+    });
+    await instance.onActivityExpired();
+    expect(logged).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("but the server is Quaso 0.9.7"),
+    );
+    expect(calls.stopped).toBe(1);
   });
   it("starts on a scheduled wake and tracks the server's next deadline", async () => {
     vi.spyOn(Date, "now").mockReturnValue(NOW);
@@ -221,18 +192,18 @@ describe("controller start-up", () => {
     await runInDurableObject(freshObject(), async (_object, ctx) => {
       const { instance, starts } = stoppedController(ctx.storage);
       vi.spyOn(Date, "now").mockReturnValue(NOW);
-      expect(await instance.startupStatus()).toEqual({
+      expect(await instance.startupStatus(ADDRESS)).toEqual({
         state: "starting",
         elapsedMs: 0,
         expectedMs: TYPICAL_START_MS,
       });
       vi.spyOn(Date, "now").mockReturnValue(NOW + 20_000);
-      expect(await instance.startupStatus()).toEqual({
+      expect(await instance.startupStatus(ADDRESS)).toEqual({
         state: "starting",
         elapsedMs: 20_000,
         expectedMs: TYPICAL_START_MS,
       });
-      expect(starts.length).toBe(1);
+      await vi.waitFor(() => expect(starts.length).toBe(1));
       expect(starts[0].options).toEqual({ ports: 8000, cancellationOptions: START_LIMITS });
     });
   });
@@ -240,17 +211,18 @@ describe("controller start-up", () => {
     await runInDurableObject(freshObject(), async (_object, ctx) => {
       const { instance, starts } = stoppedController(ctx.storage);
       vi.spyOn(Date, "now").mockReturnValue(NOW);
-      await instance.startupStatus();
+      await instance.startupStatus(ADDRESS);
+      await vi.waitFor(() => expect(starts.length).toBe(1));
       vi.spyOn(Date, "now").mockReturnValue(NOW + 42_000);
       starts[0].finish();
       await vi.waitFor(async () => expect(await ctx.storage.get("lastStartMs")).toBe(42_000));
-      expect(await instance.startupStatus()).toEqual({ state: "ready" });
+      expect(await instance.startupStatus(ADDRESS)).toEqual({ state: "ready" });
     });
   });
   it("makes a request wait for the start in progress, not a start of its own", async () => {
     await runInDurableObject(freshObject(), async (_object, ctx) => {
       const { instance, starts } = stoppedController(ctx.storage);
-      await instance.startupStatus();
+      await instance.startupStatus(ADDRESS);
       const proxied = vi
         .spyOn(Container.prototype, "containerFetch")
         .mockResolvedValue(new Response("from the server"));
@@ -262,12 +234,16 @@ describe("controller start-up", () => {
       expect(starts.length).toBe(1);
     });
   });
-  it("says the instance is paused instead of starting it", async () => {
+  it("gives the server the address of the request, and keeps it for scheduled starts", async () => {
     await runInDurableObject(freshObject(), async (_object, ctx) => {
-      const { instance, starts } = stoppedController(ctx.storage);
-      await ctx.storage.put("restorePaused", true);
-      expect(await instance.startupStatus()).toEqual({ state: "paused" });
-      expect(starts.length).toBe(0);
+      const first = stoppedController(ctx.storage);
+      await first.instance.startupStatus(ADDRESS);
+      await vi.waitFor(() => expect(first.starts.length).toBe(1));
+      expect(first.instance.envVars?.PUBLIC_URL).toBe("https://quaso.mygame.workers.dev");
+      const scheduled = stoppedController(ctx.storage);
+      void scheduled.instance.wake();
+      await vi.waitFor(() => expect(scheduled.starts.length).toBe(1));
+      expect(scheduled.instance.envVars?.PUBLIC_URL).toBe("https://quaso.mygame.workers.dev");
     });
   });
 });

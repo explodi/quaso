@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * What the signed-in person may do, mirroring the service's permission table (design §5.8),
+ * What the signed-in person may do, mirroring the service's permission table,
  * to show or hide actions. The service has the last word: it checks every request again.
  */
 import { canonicalLanguageTag, type Role, type UserInfo } from "@quaso/core";
@@ -60,7 +60,7 @@ const ROLES: Record<Role, readonly Action[]> = {
   administrator: ACTIONS.filter((action) => action !== "volunteer"),
 };
 
-/** Actions limited to a person's languages (ROLE-3), when a language is given. */
+/** Actions limited to a person's languages, when a language is given. */
 const LIMITED: ReadonlySet<Action> = new Set(["suggest", "edit", "review", "glossary", "comment"]);
 
 /** The part of the user that permissions depend on. */

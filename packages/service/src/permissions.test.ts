@@ -40,7 +40,7 @@ test("API keys: read reads and downloads; upload also uploads, converts, transla
   ).toStrictEqual([]);
 });
 
-test("people by role (design §5.8)", async () => {
+test("people by role", async () => {
   using instance = await startTestService();
   const roles = {
     none: ["read", "volunteer", "account", "requestLanguage"],
@@ -70,7 +70,7 @@ test("people by role (design §5.8)", async () => {
   }
 });
 
-test("language limits apply to suggesting, editing and reviewing (ROLE-3)", async () => {
+test("language limits apply to suggesting, editing and reviewing", async () => {
   using instance = await startTestService();
   const contributor = addUser(instance.sql, "contributor", ["pt-BR"]);
   const manager = addUser(instance.sql, "manager", ["de"]);

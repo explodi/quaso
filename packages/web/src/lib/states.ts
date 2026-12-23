@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /**
- * String states for display (design §5.4, STR-1): a colour, with the flags outdated,
+ * String states for display: a colour, with the flags outdated,
  * pending and QA problems on top. Colour is never the only signal: each state also has a
  * shape and a label (components/StateBadge.tsx draws them).
  *
- * The colours follow STR-1, the reverse of Crowdin's: green is translated (by the LLM, or
+ * The colours are the reverse of Crowdin's: green is translated (by the LLM, or
  * imported) and not yet proofread; blue is proofread by a person.
  */
 import type { Progress, StateFilter, StringSummary, TranslationInfo } from "@quaso/core";

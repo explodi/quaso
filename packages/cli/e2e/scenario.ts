@@ -2,13 +2,13 @@
 import { assert, expect } from "vitest";
 import * as fs from "node:fs/promises";
 /**
- * The end-to-end scenario (S4.11), for any way of running the CLI: upload, import,
- * download (every language, untranslated strings in English, FMT-2), a second download
- * that writes nothing (acceptance test 5), Polish plural keys (acceptance test 8),
+ * The end-to-end scenario, for any way of running the CLI: upload, import,
+ * download (every language, untranslated strings in English), a second download
+ * that writes nothing, Polish plural keys,
  * `status --fail-on`, `--prune`, and the exit codes for an invalid source file (5), a
  * missing or wrong key (3) and a server that isn't running (4). The English files' hashes
- * don't change (acceptance test 6). Then LLM translation against a server with the fake
- * translator (S5.6): `upload --wait`, `translate` with `--dry-run`, `--language`, `--file`
+ * don't change. Then LLM translation against a server with the fake
+ * translator: `upload --wait`, `translate` with `--dry-run`, `--language`, `--file`
  * and `--no-wait`, and exit code 6 with the failed strings' local paths.
  */
 import { join } from "node:path";
@@ -84,18 +84,16 @@ export async function runScenario(cli: Runner, log: (step: string) => void = () 
     const japanese = JSON.parse(
       await fs.readFile(join(project, "src", "locales", "ja", "common.json"), "utf8"),
     );
-    expect(japanese.play, "untranslated strings are written in English (FMT-2)").toStrictEqual(
-      "Play",
-    );
+    expect(japanese.play, "untranslated strings are written in English").toStrictEqual("Play");
 
-    log("a second download writes nothing (acceptance test 5)");
+    log("a second download writes nothing");
     const second = jsonOf(await quaso(["download", "--json"], 0));
     expect(second.result.written).toStrictEqual([]);
     expect(second.result.unchanged.length).toStrictEqual(DEMO_LANGUAGES.length * DEMO_FILES.length);
     const quiet = await quaso(["download"], 0);
     expect(quiet.stdout).toContain("Everything is up to date");
 
-    log("the Polish file has every plural form (acceptance test 8)");
+    log("the Polish file has every plural form");
     const polish = JSON.parse(
       await fs.readFile(join(project, "src", "locales", "pl", "common.json"), "utf8"),
     );
@@ -129,7 +127,7 @@ export async function runScenario(cli: Runner, log: (step: string) => void = () 
     const down = await quaso(["status", "--json"], 4, { QUASO_HOSTNAME: await closedAddress() });
     expect(jsonOf(down).error.code).toBe("network");
 
-    log("the English files are unchanged (acceptance test 6)");
+    log("the English files are unchanged");
     expect(await hashFiles(english)).toStrictEqual(before);
 
     log("an invalid source file exits 5 with its file, line and column");

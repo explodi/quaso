@@ -3,7 +3,7 @@ import { Fieldset, Button, Notice, Field, InfoIcon } from "@quaso/design-system"
 /**
  * Initial setup asks for the operator key before creating the first administrator.
  */
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { ButtonLink } from "../../components/Button.tsx";
 import { ErrorMessage } from "../../components/ErrorMessage.tsx";
 import { useToast } from "../../components/Toast.tsx";
@@ -12,6 +12,9 @@ import { useMutation } from "../../lib/data.ts";
 import { useRoute } from "../../lib/router.tsx";
 import { useSession } from "../../lib/session.tsx";
 import { AuthCard, NoAccounts, PASSWORD_MIN, passwordHint } from "./AuthCard.tsx";
+
+/** The key in a setup link, `/setup#key=…`: a fragment never reaches a server or its logs. */
+const keyInLink = () => new URLSearchParams(location.hash.slice(1)).get("key");
 
 export function Setup() {
   const session = useSession();
@@ -33,6 +36,20 @@ export function Setup() {
       navigate("/", { replace: true });
     },
   });
+
+  // Once the form has the key, it leaves the address bar and the history.
+  useEffect(() => {
+    const takeKey = () => {
+      const key = keyInLink();
+      if (key === null) return;
+      setToken(key);
+      navigate("/setup", { replace: true, scroll: false, focus: false });
+    };
+    takeKey();
+    // Opening the link in a tab that already shows this page only changes the fragment.
+    addEventListener("hashchange", takeKey);
+    return () => removeEventListener("hashchange", takeKey);
+  }, [navigate]);
 
   const change = (name: keyof typeof form) => (event: { target: { value: string } }) =>
     setForm({ ...form, [name]: event.target.value });
@@ -72,74 +89,73 @@ export function Setup() {
   return (
     <AuthCard title="Set up Quaso" description="Create your project and its first administrator.">
       <NoAccounts />
-      {!session.info.setupKeyConfigured ? (
-        <p>
-          Set SETUP_KEY to at least 16 random characters in the deployment configuration, then
-          restart Quaso and reload this page.
-        </p>
-      ) : (
-        <form className="form" onSubmit={submit}>
-          <p>Create the first administrator's account and name the project.</p>
+      <form className="form" onSubmit={submit}>
+        <Notice kind="warning" icon={<InfoIcon />} title="This instance is public">
+          <p>
+            Anyone who can open this address can read your source text and translations. Only people
+            you approve can change them.
+          </p>
+        </Notice>
+        <Field
+          label="Setup key"
+          type="password"
+          required
+          autoComplete="off"
+          value={token}
+          onChange={(event) => setToken(event.target.value)}
+          hint="The SETUP_KEY you deployed with, or the key in the server's log if you set none."
+        />
+        {mutation.error !== undefined && <ErrorMessage error={mutation.error} />}
+        <Fieldset className="fieldset">
+          <legend>The project</legend>
           <Field
-            label="Setup key"
-            type="password"
+            label="Project name"
             required
-            autoComplete="off"
-            value={token}
-            onChange={(event) => setToken(event.target.value)}
+            maxLength={120}
+            value={form.projectName}
+            onChange={change("projectName")}
           />
-          {mutation.error !== undefined && <ErrorMessage error={mutation.error} />}
-          <Fieldset className="fieldset">
-            <legend>The project</legend>
-            <Field
-              label="Project name"
-              required
-              maxLength={120}
-              value={form.projectName}
-              onChange={change("projectName")}
-            />
-            <Field
-              label="Source language"
-              required
-              value={form.sourceLanguage}
-              onChange={change("sourceLanguage")}
-              hint="The language the team writes in, as a language tag: en, de, pt-BR…"
-            />
-          </Fieldset>
-          <Fieldset className="fieldset">
-            <legend>Your account</legend>
-            <Field
-              label="Display name"
-              autoComplete="nickname"
-              required
-              maxLength={80}
-              value={form.displayName}
-              onChange={change("displayName")}
-            />
-            <Field
-              label="Email address"
-              type="email"
-              autoComplete="email"
-              required
-              value={form.email}
-              onChange={change("email")}
-            />
-            <Field
-              label="Password"
-              type="password"
-              autoComplete="new-password"
-              required
-              value={form.password}
-              onChange={change("password")}
-              hint={passwordHint(form.password)}
-              error={problem}
-            />
-          </Fieldset>
-          <Button type="submit" variant="primary" className="btn-block" busy={mutation.pending}>
-            Create the administrator
-          </Button>
-        </form>
-      )}
+          <Field
+            label="Source language"
+            required
+            value={form.sourceLanguage}
+            onChange={change("sourceLanguage")}
+            hint="The language the team writes in, as a language tag: en, de, pt-BR…"
+          />
+        </Fieldset>
+        <Fieldset className="fieldset">
+          <legend>Your account</legend>
+          <Field
+            label="Display name"
+            autoComplete="nickname"
+            required
+            maxLength={80}
+            value={form.displayName}
+            onChange={change("displayName")}
+          />
+          <Field
+            label="Email address"
+            type="email"
+            autoComplete="email"
+            required
+            value={form.email}
+            onChange={change("email")}
+          />
+          <Field
+            label="Password"
+            type="password"
+            autoComplete="new-password"
+            required
+            value={form.password}
+            onChange={change("password")}
+            hint={passwordHint(form.password)}
+            error={problem}
+          />
+        </Fieldset>
+        <Button type="submit" variant="primary" className="btn-block" busy={mutation.pending}>
+          Create the administrator
+        </Button>
+      </form>
     </AuthCard>
   );
 }

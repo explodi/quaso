@@ -1,98 +1,89 @@
 // SPDX-License-Identifier: MIT
-/**
- * Renders whole pages to static HTML with react-dom/server, for build.ts. The pages need
- * no JavaScript, and the site ships none.
- */
+/** Renders whole pages to static HTML with react-dom/server, for build.ts. */
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { type DocGroup, DocPage } from "./DocPage.tsx";
+import { DocPage, type DocPageProps } from "./DocPage.tsx";
 import { Landing } from "./Landing.tsx";
-import { Document, Shell } from "./Layout.tsx";
+import { Document, Shell, type SiteInfo } from "./Layout.tsx";
 import { NotFound } from "./NotFound.tsx";
 import { GFM_CSS, HOME, SITE_CSS } from "./paths.ts";
 
-export const TITLE = "Quaso — translate and review your game's text";
+const TITLE = "Quaso: ship every language today, proofread tomorrow";
 
 const DESCRIPTION =
-  "Translate i18next or ICU MessageFormat in JSON and Markdown with Gemini or your team, review changes, and download " +
-  "accepted translations into your builds. Self-hosted and open source.";
+  "Open-source game translation for i18next and ICU MessageFormat. Run it from the command " +
+  "line with Gemini or Claude, or host it for your team to proofread.";
 
 const DOCS_DESCRIPTION =
-  "Documentation for Quaso, an open-source localization platform for " +
-  "apps and games that use i18next or ICU MessageFormat.";
+  "Documentation for Quaso, the open-source tool that translates games with an LLM.";
 
 function toHtml(element: ReactElement): string {
   return `<!doctype html>\n${renderToStaticMarkup(element)}\n`;
 }
 
-export interface LandingOptions {
-  /** Whether a Markdown file in docs/ exists, from its path relative to docs/. */
-  hasDoc: (source: string) => boolean;
-  repositoryUrl?: string;
-}
-
 /** The landing page, at index.html. */
-export function renderLanding({ hasDoc, repositoryUrl }: LandingOptions): string {
+export function renderLanding(site: SiteInfo): string {
   return toHtml(
-    <Document page={HOME} title={TITLE} description={DESCRIPTION} stylesheets={[SITE_CSS]}>
-      <Shell page={HOME} section="home" repositoryUrl={repositoryUrl}>
-        <Landing page={HOME} hasDoc={hasDoc} repositoryUrl={repositoryUrl} />
+    <Document
+      page={HOME}
+      title={TITLE}
+      description={DESCRIPTION}
+      site={site}
+      stylesheets={[SITE_CSS]}
+    >
+      <Shell page={HOME} section="home" site={site}>
+        <Landing page={HOME} site={site} />
       </Shell>
     </Document>,
   );
 }
 
-export interface DocOptions {
-  /** The page's output path, such as `docs/cli.html`. */
-  page: string;
+export interface DocOptions extends DocPageProps {
   title: string;
   description?: string;
-  /** The rendered Markdown. */
-  html: string;
-  /** Every documentation page, in the sidebar's groups. */
-  navigation: DocGroup[];
-  repositoryUrl?: string;
-  /** The Markdown file on GitHub. */
-  sourceUrl?: string;
+  site: SiteInfo;
 }
 
 /** A documentation page. */
-export function renderDoc(options: DocOptions): string {
-  const { page, title, html, navigation, repositoryUrl, sourceUrl } = options;
+export function renderDoc({ title, description, site, ...props }: DocOptions): string {
   return toHtml(
     <Document
-      page={page}
+      page={props.page}
       title={title.includes("Quaso") ? title : `${title} · Quaso`}
-      description={options.description ?? DOCS_DESCRIPTION}
+      description={description ?? DOCS_DESCRIPTION}
+      site={site}
       stylesheets={[SITE_CSS, GFM_CSS]}
+      markdown={props.markdown}
     >
-      <Shell page={page} section="docs" repositoryUrl={repositoryUrl}>
-        <DocPage page={page} html={html} navigation={navigation} sourceUrl={sourceUrl} />
+      <Shell page={props.page} section="docs" site={site}>
+        <DocPage {...props} />
       </Shell>
     </Document>,
   );
 }
 
-export interface NotFoundOptions {
-  /** The address of the site's root, such as `/quaso/`: GitHub Pages serves 404.html anywhere. */
-  baseHref: string;
-  repositoryUrl?: string;
-}
-
-/** The page for missing addresses, at 404.html. */
-export function renderNotFound({ baseHref, repositoryUrl }: NotFoundOptions): string {
+/**
+ * The page for missing addresses, at 404.html. GitHub Pages serves it at any address, so its
+ * links start with `basePath`, the path of the site's root, such as `/quaso/`.
+ */
+export function renderNotFound(basePath: string, site: SiteInfo): string {
   const page = "404.html";
-  return toHtml(
+  const html = toHtml(
     <Document
       page={page}
       title="Page not found · Quaso"
       description={DESCRIPTION}
+      site={site}
       stylesheets={[SITE_CSS]}
-      baseHref={baseHref}
+      unlisted
     >
-      <Shell page={page} section="none" repositoryUrl={repositoryUrl}>
+      <Shell page={page} section="none" site={site}>
         <NotFound page={page} />
       </Shell>
     </Document>,
+  );
+  return html.replace(
+    /\b(href|src)="(?!#|[a-z][\w+.-]*:)(?:\.\/)?([^"]*)"/g,
+    (_link, attribute: string, path: string) => `${attribute}="${basePath}${path}"`,
   );
 }

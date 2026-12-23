@@ -2,14 +2,14 @@
 import { assert, expect, test } from "vitest";
 import * as fs from "node:fs/promises";
 /**
- * Acceptance test 6 (S4.10, CLI-5): every command, with and without `--json`, against a real
+ * Every command, with and without `--json`, against a real
  * server in a temporary copy of the demo, and the English files' SHA-256 are the same
  * afterwards. With `--json`, stdout is exactly one JSON document every time.
  */
 import { join } from "node:path";
 import { copyDemo, hashFiles, inProcess, jsonOf, startServer, tempDir } from "./harness.ts";
 
-test("every command leaves the English files as they were (acceptance test 6)", async () => {
+test("every command leaves the English files as they were ", async () => {
   const server = await startServer();
   const temp = await tempDir("quaso-cli-safety-");
   try {
@@ -19,13 +19,13 @@ test("every command leaves the English files as they were (acceptance test 6)", 
     const cli = inProcess();
     const env = { QUASO_HOSTNAME: server.url, QUASO_API_KEY: server.uploadKey };
 
-    const empty = join(temp.dir, "empty");
-    await fs.mkdir(empty);
-    const emptyJson = join(temp.dir, "empty-json");
-    await fs.mkdir(emptyJson);
+    const fresh = join(temp.dir, "fresh");
+    await fs.cp(english, join(fresh, "locales", "en"), { recursive: true });
+    const freshJson = join(temp.dir, "fresh-json");
+    await fs.cp(english, join(freshJson, "locales", "en"), { recursive: true });
 
     const commands: { args: string[]; cwd?: string; code?: number }[] = [
-      { args: ["init", "--languages", "de,fr"], cwd: empty },
+      { args: ["init", "--languages", "de,fr"], cwd: fresh },
       { args: ["init", "--languages", "de,fr"], cwd: project, code: 2 },
       { args: ["upload", "--dry-run"] },
       { args: ["upload"] },
@@ -48,7 +48,7 @@ test("every command leaves the English files as they were (acceptance test 6)", 
     for (const json of [false, true]) {
       for (const command of commands) {
         const args = json ? [...command.args, "--json"] : command.args;
-        const cwd = command.cwd === empty && json ? emptyJson : (command.cwd ?? project);
+        const cwd = command.cwd === fresh && json ? freshJson : (command.cwd ?? project);
         const result = await cli(args, { cwd, env });
         expect(
           result.code,
@@ -67,7 +67,7 @@ test("every command leaves the English files as they were (acceptance test 6)", 
       }
     }
     expect(await hashFiles(english)).toStrictEqual(before);
-    assert((await fs.stat(join(empty, "quaso.config.json"))).isFile());
+    assert((await fs.stat(join(fresh, "quaso.config.json"))).isFile());
   } finally {
     await server.close();
     await temp.remove();

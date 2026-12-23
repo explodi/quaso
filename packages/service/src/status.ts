@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Progress counts (design §5.9, CLI-6) per language and per file. The database counts: it
+ * Progress counts per language and per file. The database counts: it
  * answers with a row per language and file, where reading every translation to count it
  * here was megabytes on each write of a large project. The counts are kept until the next
  * write, since the public pages ask for them on every view.

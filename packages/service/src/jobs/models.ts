@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The models the provider offers (design §5.6, open question 4), for the model picker and
+ * The models the provider offers (open question 4), for the model picker and
  * `quaso translate --model`: asked once, then kept for ten minutes. A provider that can't
  * answer gives an empty list, and a warning in the log; that answer is kept for a minute,
  * so that callers don't each wait for a provider that is down.

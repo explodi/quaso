@@ -100,8 +100,8 @@ export function Dashboard() {
       {session.info.setupRequired && (
         <Notice kind="warning" title="This instance isn't set up yet" icon={<InfoIcon />}>
           <p>
-            Open /setup and enter the setup key from the deployment configuration to create the
-            first administrator.
+            Open /setup and enter the setup key to create the first administrator. Anyone who can
+            open this address can read the project&apos;s text.
           </p>
         </Notice>
       )}
@@ -319,7 +319,7 @@ function LanguageRow({ language }: { language: LanguageProgress }) {
   );
 }
 
-/** The description as plain text with its line breaks: links stay text (design §8). */
+/** The description as plain text with its line breaks: links stay text. */
 function Description({ text }: { text: string }) {
   if (text.trim() === "") return null;
   return <p className="description">{text}</p>;

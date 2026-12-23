@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * Prompts (design §5.6, LLM-5): the template with `%placeholders%`, rendered for a batch of
+ * Prompts: the template with `%placeholders%`, rendered for a batch of
  * strings in one language and one file, with its context; the answer's JSON schema; and
  * token estimates for dry runs.
  *
@@ -42,7 +42,7 @@ export const DEFAULT_SYSTEM =
   "You are a professional translator of games and apps. Follow the instructions in the " +
   "request exactly, and answer only with JSON in the given schema.";
 
-/** The answer's JSON schema (design §5.6). */
+/** The answer's JSON schema. */
 export const RESPONSE_SCHEMA: JsonSchemaObject = {
   type: "object",
   properties: {
@@ -152,7 +152,7 @@ export interface ReferenceHint {
   translation: string | null;
 }
 
-/** A batch's context (design §5.6): everything the template's placeholders need. */
+/** A batch's context: everything the template's placeholders need. */
 export interface PromptContext {
   sourceLanguage: string;
   targetLanguage: string;

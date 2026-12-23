@@ -2,7 +2,7 @@
 /**
  * @module
  * Quaso's core library: i18next files and quality, with no I/O. The service, the server,
- * the CLI and the website all use it (design §3, §5.1).
+ * the CLI and the website all use it.
  */
 export * from "./src/types.ts";
 export * from "./src/schema.ts";

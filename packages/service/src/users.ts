@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * People (design §5.8): the `users` rows as the account, team and review modules read them,
+ * People: the `users` rows as the account, team and review modules read them,
  * and the `UserInfo` and `MemberInfo` shapes of the API.
  */
 import type { MemberInfo, Role, UserInfo, VolunteerRequestInfo } from "@quaso/core";
@@ -39,7 +39,7 @@ export const ACCOUNT_COLUMNS = `id, email, display_name, avatar_url, role, langu
   deleted_at, email_verified, volunteer_status, volunteer_languages, volunteer_message,
   volunteer_requested_at, last_seen_at, (password_hash IS NOT NULL) AS has_password`;
 
-/** The name that replaces a deleted person's (OPS-3). */
+/** The name that replaces a deleted person's. */
 export const DELETED_NAME = "Deleted user";
 
 /** An email address as stored: trimmed, in lower case. */

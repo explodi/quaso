@@ -11,9 +11,10 @@ test("--help lists the commands, the options and every exit code", async () => {
   expect(run.code).toBe(0);
   for (const command of COMMANDS) expect(run.stdout).toContain(`  ${command.name}`);
   for (const { code, meaning } of EXIT_CODES) {
-    expect(run.stdout).toContain(`  ${code}  ${meaning}`);
+    expect(run.stdout).toContain(`  ${String(code).padEnd(3)}  ${meaning}`);
   }
   expect(run.stdout).toContain("QUASO_HOSTNAME");
+  expect(run.stdout).toContain("Start here, without a server:");
   expect((await runCli(["help"])).stdout).toStrictEqual(run.stdout);
 });
 
@@ -25,7 +26,7 @@ test("each command's --help lists its options and exit codes", async () => {
     for (const option of command.options) expect(run.stdout).toContain(`--${option.name}`);
     for (const code of command.exitCodes) {
       const { meaning } = EXIT_CODES.find((entry) => entry.code === code)!;
-      expect(run.stdout).toContain(`  ${code}  ${meaning}`);
+      expect(run.stdout).toContain(`  ${String(code).padEnd(3)}  ${meaning}`);
     }
     expect((await runCli(["help", command.name])).stdout).toStrictEqual(run.stdout);
   }
@@ -43,7 +44,7 @@ test("--help --json describes the commands as data", async () => {
       (option: { name: string }) => option.name === "--rename",
     ),
   );
-  expect(document.result.exitCodes.length).toBe(8);
+  expect(document.result.exitCodes.length).toBe(10);
 });
 
 test("version and --version", async () => {

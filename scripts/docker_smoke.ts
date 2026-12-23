@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 import * as fs from "node:fs/promises";
 /**
- * `npm run docker:smoke`: acceptance test 1 against the Docker image (S2.10, design
- * §5.12). On a new volume: an API key from `token create`, a server that becomes healthy,
- * the demo game's English files uploaded with curl, a stop, and a new container on the same
- * volume that still has every string. Also checks that the server runs as a non-root user,
- * stops cleanly, runs with a read-only root (as in compose.yaml), that a second server on
- * the same volume refuses to start, and that the log never discloses the configured setup key.
+ * `npm run docker:smoke`: the Docker image, as an operator uses it. On a new volume: an API
+ * key from `token create`, a server that becomes healthy, the demo game's English files
+ * uploaded with curl, a stop, and a new container on the same volume that still has every
+ * string. Also checks that the server runs as a non-root user, stops cleanly, runs with a
+ * read-only root (as in compose.yaml), that a second server on the same volume refuses to
+ * start, that the log never discloses the configured setup key, and that without one, setup
+ * works with the key in the log.
  *
  * Needs Docker and curl. The task builds the image first; to test another one:
  *   node scripts/docker_smoke.ts --image <namespace>/quaso:latest --port 8124
@@ -169,7 +170,7 @@ step("the server starts and its HEALTHCHECK reports healthy", async () => {
 async function checkSetupLog(container: string) {
   const { stdout, stderr } = await docker(["logs", container]);
   const log = `${stdout}\n${stderr}`;
-  check(log.includes("Setup required: open /setup"), "setup instructions missing");
+  check(log.includes("Setup required: open "), "setup instructions missing");
   check(!log.includes("smoke-test-setup-key-not-for-production"), "setup key exposed in logs");
 }
 step("setup instructions never disclose the configured key", () => checkSetupLog(`${RUN}-1`));
@@ -298,16 +299,40 @@ step("after the restart, the status shows the same strings and the key still wor
   return `same status; ${files} files exported`;
 });
 
+step("without SETUP_KEY, setup works with the key in the log", async () => {
+  await docker(["rm", "-f", `${RUN}-2`]);
+  await docker(["run", "-d", "--name", `${RUN}-3`, "-p", `127.0.0.1:${PORT}:8000`, IMAGE]);
+  await waitHealthy(`${RUN}-3`);
+  const { stdout } = await docker(["logs", `${RUN}-3`]);
+  const token = stdout.match(/enter this setup key: ([\w-]+)/)?.[1];
+  check(token !== undefined, `no setup key in the log:\n${stdout}`);
+  await fs.writeFile(
+    bodyFile,
+    JSON.stringify({
+      token,
+      email: "owner@example.com",
+      password: "smoke-test-password",
+      displayName: "Owner",
+      projectName: "Smoke test",
+    }),
+  );
+  const first = await curl("/api/v1/auth/setup", { bodyFile });
+  check(first.status === 200, `setup: ${first.status} ${JSON.stringify(first.body)}`);
+  const second = await curl("/api/v1/auth/setup", { bodyFile });
+  check(second.status === 404, `a second setup: ${second.status}, expected 404`);
+});
+
 async function cleanUp(): Promise<void> {
-  for (const container of [`${RUN}-1`, `${RUN}-2`, `${RUN}-lock`]) {
-    await docker(["rm", "-f", container], { allowFailure: true });
+  for (const container of [`${RUN}-1`, `${RUN}-2`, `${RUN}-3`, `${RUN}-lock`]) {
+    // `-v` removes the volume Docker made for a container that named none.
+    await docker(["rm", "-f", "-v", container], { allowFailure: true });
   }
   await docker(["volume", "rm", VOLUME], { allowFailure: true });
   if (bodyFile) await fs.rm(dirname(bodyFile), { recursive: true }).catch(() => {});
 }
 
 if (import.meta.main) {
-  console.log(`Docker smoke test (acceptance test 1): ${IMAGE}, port ${PORT}, volume ${VOLUME}`);
+  console.log(`Docker smoke test: ${IMAGE}, port ${PORT}, volume ${VOLUME}`);
   let failed = false;
   try {
     for (const [name, fn] of steps) {

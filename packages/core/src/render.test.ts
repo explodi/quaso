@@ -346,7 +346,7 @@ test("renderFile follows a plural override", () => {
   ]);
 });
 
-// Fallbacks (FMT-2)
+// Fallbacks
 
 test("renderFile fills missing forms from English: same category, then other", () => {
   const rendered = plain(

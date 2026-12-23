@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { Fetch } from "@quaso/core";
 /**
- * The optional human check on the sign-up and volunteer forms (design §5.8, S6.6):
+ * The optional human check on the sign-up and volunteer forms:
  * Cloudflare Turnstile, when `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are set. The
  * website shows the widget and sends its token as `humanCheck`; the server asks Turnstile
  * whether it is good before calling the service.

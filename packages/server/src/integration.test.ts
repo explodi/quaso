@@ -2,7 +2,7 @@
 import { assert, expect, test } from "vitest";
 /**
  * The server with the real service on an in-memory database, through `createApp`, without
- * a network: the CLI's calls, anonymous reads, and acceptance tests 2 and 7 through the API.
+ * a network: the CLI's calls and anonymous reads through the API.
  */
 import type { StatusResult, StringsPage } from "@quaso/core";
 import { DATABASE_VERSION, type Service, SYSTEM } from "@quaso/service";
@@ -138,109 +138,103 @@ integration("a download is gzip-compressed for clients that accept it", async (s
   expect(JSON.parse(text).files.length).toStrictEqual(LANGUAGES.length * 3);
 });
 
-integration(
-  "acceptance test 2: after an upload, every string is red in every language",
-  async (s) => {
-    await json(
-      call(s.app, "/api/v1/sources", { method: "POST", json: await uploadBody(), key: s.upload }),
+integration("after an upload, every string is red in every language", async (s) => {
+  await json(
+    call(s.app, "/api/v1/sources", { method: "POST", json: await uploadBody(), key: s.upload }),
+  );
+  await json(call(s.app, "/api/v1/status"), 401);
+  const status = await json<StatusResult>(call(s.app, "/api/v1/status", { key: s.read }));
+  expect(status.languages.map((l) => l.tag).sort()).toStrictEqual([...LANGUAGES].sort());
+  for (const language of status.languages) {
+    expect(language.strings, language.tag).toBe(40);
+    expect(language.untranslated, language.tag).toStrictEqual(language.strings);
+    expect(language.green + language.blue, language.tag).toBe(0);
+  }
+  for (const language of LANGUAGES) {
+    const page = await json<StringsPage>(
+      call(s.app, `/api/v1/strings?language=${language}&limit=500`),
     );
-    await json(call(s.app, "/api/v1/status"), 401);
-    const status = await json<StatusResult>(call(s.app, "/api/v1/status", { key: s.read }));
-    expect(status.languages.map((l) => l.tag).sort()).toStrictEqual([...LANGUAGES].sort());
-    for (const language of status.languages) {
-      expect(language.strings, language.tag).toBe(40);
-      expect(language.untranslated, language.tag).toStrictEqual(language.strings);
-      expect(language.green + language.blue, language.tag).toBe(0);
-    }
-    for (const language of LANGUAGES) {
-      const page = await json<StringsPage>(
-        call(s.app, `/api/v1/strings?language=${language}&limit=500`),
-      );
-      expect(page.total).toBe(40);
-      expect(page.strings.length).toBe(40);
-      assert(
-        page.strings.every((string) => string.translation === null),
-        language,
-      );
-      const red = await json<StringsPage>(
-        call(s.app, `/api/v1/strings?language=${language}&state=untranslated&limit=1`),
-      );
-      expect(red.total).toBe(40);
-    }
-  },
-);
+    expect(page.total).toBe(40);
+    expect(page.strings.length).toBe(40);
+    assert(
+      page.strings.every((string) => string.translation === null),
+      language,
+    );
+    const red = await json<StringsPage>(
+      call(s.app, `/api/v1/strings?language=${language}&state=untranslated&limit=1`),
+    );
+    expect(red.total).toBe(40);
+  }
+});
 
-integration(
-  "acceptance test 7: changed English leaves the old translation, outdated",
-  async (s) => {
-    const body = await uploadBody();
-    await json(call(s.app, "/api/v1/sources", { method: "POST", json: body, key: s.upload }));
-    const german = { play: "Spielen" };
-    await json(
-      call(s.app, "/api/v1/imports", {
-        method: "POST",
-        key: s.upload,
-        json: {
-          language: "de",
-          as: "green",
-          files: [{ path: "common.json", content: JSON.stringify(german) }],
-        },
-      }),
-    );
+integration("changed English leaves the old translation, outdated", async (s) => {
+  const body = await uploadBody();
+  await json(call(s.app, "/api/v1/sources", { method: "POST", json: body, key: s.upload }));
+  const german = { play: "Spielen" };
+  await json(
+    call(s.app, "/api/v1/imports", {
+      method: "POST",
+      key: s.upload,
+      json: {
+        language: "de",
+        as: "green",
+        files: [{ path: "common.json", content: JSON.stringify(german) }],
+      },
+    }),
+  );
 
-    const changed = structuredClone(body);
-    const common = changed.files.find((file) => file.path === "common.json")!;
-    common.content = common.content.replace('"play": "Play"', '"play": "Play now"');
-    const result = await json<{ changed: { key: string }[] }>(
-      call(s.app, "/api/v1/sources", { method: "POST", json: changed, key: s.upload }),
-    );
-    expect(result.changed.map((ref) => ref.key)).toStrictEqual(["play"]);
+  const changed = structuredClone(body);
+  const common = changed.files.find((file) => file.path === "common.json")!;
+  common.content = common.content.replace('"play": "Play"', '"play": "Play now"');
+  const result = await json<{ changed: { key: string }[] }>(
+    call(s.app, "/api/v1/sources", { method: "POST", json: changed, key: s.upload }),
+  );
+  expect(result.changed.map((ref) => ref.key)).toStrictEqual(["play"]);
 
-    const page = await json<StringsPage>(call(s.app, "/api/v1/strings?language=de&q=Play now"));
-    const play = page.strings.find((string) => string.key === "play")!;
-    expect(play.source).toBe("Play now");
-    expect(play.translation?.value).toBe("Spielen");
-    expect(play.translation?.outdated).toBe(true);
-    const outdated = await json<StringsPage>(
-      call(s.app, "/api/v1/strings?language=de&state=outdated"),
-    );
-    expect(outdated.strings.map((string) => string.key)).toStrictEqual(["play"]);
+  const page = await json<StringsPage>(call(s.app, "/api/v1/strings?language=de&q=Play now"));
+  const play = page.strings.find((string) => string.key === "play")!;
+  expect(play.source).toBe("Play now");
+  expect(play.translation?.value).toBe("Spielen");
+  expect(play.translation?.outdated).toBe(true);
+  const outdated = await json<StringsPage>(
+    call(s.app, "/api/v1/strings?language=de&state=outdated"),
+  );
+  expect(outdated.strings.map((string) => string.key)).toStrictEqual(["play"]);
 
-    const exported = await json<{ files: { content: string }[] }>(
-      call(s.app, "/api/v1/export?languages=de&files=common.json", { key: s.read }),
-    );
-    expect(exported.files[0].content).toContain('"play": "Spielen"');
-    const history = await json<{ entries: { event: string }[] }>(
-      call(s.app, `/api/v1/strings/${play.id}/history`),
-    );
-    assert(history.entries.some((entry) => entry.event === "source_changed"));
-    const detail = await json<{ translation: { outdated: boolean } }>(
-      call(s.app, `/api/v1/strings/${play.id}?language=de`),
-    );
-    expect(detail.translation.outdated).toBe(true);
+  const exported = await json<{ files: { content: string }[] }>(
+    call(s.app, "/api/v1/export?languages=de&files=common.json", { key: s.read }),
+  );
+  expect(exported.files[0].content).toContain('"play": "Spielen"');
+  const history = await json<{ entries: { event: string }[] }>(
+    call(s.app, `/api/v1/strings/${play.id}/history`),
+  );
+  assert(history.entries.some((entry) => entry.event === "source_changed"));
+  const detail = await json<{ translation: { outdated: boolean } }>(
+    call(s.app, `/api/v1/strings/${play.id}?language=de`),
+  );
+  expect(detail.translation.outdated).toBe(true);
 
-    // Until it is updated: a new translation is current again, and downloaded instead.
-    await json(
-      call(s.app, "/api/v1/imports", {
-        method: "POST",
-        key: s.upload,
-        json: {
-          language: "de",
-          as: "green",
-          files: [{ path: "common.json", content: JSON.stringify({ play: "Jetzt spielen" }) }],
-        },
-      }),
-    );
-    const updated = await json<StringsPage>(
-      call(s.app, "/api/v1/strings?language=de&state=outdated"),
-    );
-    expect(updated.total).toBe(0);
-    const again = await json<{ files: { content: string }[] }>(
-      call(s.app, "/api/v1/export?languages=de&files=common.json", { key: s.read }),
-    );
-    expect(again.files[0].content).toContain('"play": "Jetzt spielen"');
-  },
-);
+  // Until it is updated: a new translation is current again, and downloaded instead.
+  await json(
+    call(s.app, "/api/v1/imports", {
+      method: "POST",
+      key: s.upload,
+      json: {
+        language: "de",
+        as: "green",
+        files: [{ path: "common.json", content: JSON.stringify({ play: "Jetzt spielen" }) }],
+      },
+    }),
+  );
+  const updated = await json<StringsPage>(
+    call(s.app, "/api/v1/strings?language=de&state=outdated"),
+  );
+  expect(updated.total).toBe(0);
+  const again = await json<{ files: { content: string }[] }>(
+    call(s.app, "/api/v1/export?languages=de&files=common.json", { key: s.read }),
+  );
+  expect(again.files[0].content).toContain('"play": "Jetzt spielen"');
+});
 
 integration("API keys: only administrators manage them; a revoked key stops", async (s) => {
   const denied = await json<{ error: { code: string } }>(

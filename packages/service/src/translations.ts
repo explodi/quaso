@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
- * The single write path for translations (design §5.3, §5.4). Every change to the
+ * The single write path for translations. Every change to the
  * `translations` table goes through `writeTranslation`: it enforces the state rules (the
- * LLM never writes over blue, LLM-4; revisions catch conflicts), runs the quality checks
- * (QA-1), writes history (STR-5) and raises the revision.
+ * LLM never writes over blue; revisions catch conflicts), runs the quality checks,
+ * writes history and raises the revision.
  *
  * A translation's `revision` is the project revision of its last change; an untranslated
  * string has revision 0. It is outdated when the hash of the English it was made for
- * differs from the string's current hash (STR-4), so it stops being outdated when the
+ * differs from the string's current hash, so it stops being outdated when the
  * English changes back.
  */
 import {
@@ -124,7 +124,7 @@ export interface WriteTranslation {
   /** The hash of the English the value was made for. Default: the string's current hash. */
   sourceHash?: string;
   /**
-   * An LLM result: never over a blue translation of the current English (LLM-4), and dropped
+   * An LLM result: never over a blue translation of the current English, and dropped
    * if the translation changed. Always so when `actor` is the LLM.
    */
   llm?: boolean;
@@ -148,16 +148,16 @@ export interface WriteResult {
 }
 
 /**
- * Writes one translation, inside the caller's transaction (design §5.3, §5.4):
+ * Writes one translation, inside the caller's transaction:
  *
  * - The string must be active and translatable, and the language a project language.
- * - An LLM result is skipped over a blue translation of the current English (LLM-4), and when
+ * - An LLM result is skipped over a blue translation of the current English, and when
  *   `baseRevision` no longer matches (a person changed it meanwhile). For everyone else, a
  *   `baseRevision` mismatch fails with `conflict` and the current translation.
  * - A blue translation of an older English that the write replaces or deletes is set aside
  *   in `proofread_translations`, to come back should the English return to it (upload_plan.ts).
  * - Writing the same value, colour and English hash changes nothing and writes no history.
- * - Values with check errors fail with `qa_failed` (QA-1), unless `allowQaErrors`.
+ * - Values with check errors fail with `qa_failed`, unless `allowQaErrors`.
  * - A write stores the checks' counts, the search text and the project revision, and adds
  *   a history row with the value and colour before and after.
  */
@@ -292,7 +292,7 @@ export function planTranslationWrite(
     throw badRequest(`The project has no language ${input.language}.`);
   }
   const current = existing?.revision ?? 0;
-  // The rules for LLM results hold for anything the LLM wrote, flag or not (LLM-4).
+  // The rules for LLM results hold for anything the LLM wrote, flag or not.
   if (input.llm || input.actor.type === "llm") {
     if (input.value === null || input.colour !== "green") {
       throw new ServiceError("internal", "The LLM only writes green translations.");
@@ -412,7 +412,7 @@ export function planTranslationWrite(
       at: now,
     }),
   ];
-  // An LLM failure shown on the string stands until the pair is translated (design §5.6).
+  // An LLM failure shown on the string stands until the pair is translated.
   statements.push({
     sql: "DELETE FROM llm_failures WHERE string_id = ? AND language = ?",
     params: [string.id, language.tag],
@@ -455,7 +455,7 @@ export interface HistoryRecord {
   at: number;
 }
 
-/** Appends a history row (STR-5). */
+/** Appends a history row. */
 export function addHistory(sql: SyncSql, record: HistoryRecord): void {
   sql.run(
     `INSERT INTO history (string_id, language, event, before_value, after_value, before_colour,
@@ -491,7 +491,7 @@ export function historyParams(record: HistoryRecord): (string | number | null)[]
 }
 
 /**
- * The quality checks of a value for a string, in a language (design §5.7). A document is
+ * The quality checks of a value for a string, in a language. A document is
  * recognized by its `key`, or told apart with `document` where no key is at hand.
  */
 export function checkValue(
@@ -549,7 +549,7 @@ function checkDetail(
 
 /**
  * Runs the checks again on the translations of some strings, after their English or their
- * limit changed, and stores the new counts. Translations that now fail stay (design §5.7):
+ * limit changed, and stores the new counts. Translations that now fail stay:
  * the "QA problems" filter lists them. Returns how many translations changed counts.
  */
 export function recomputeQa(

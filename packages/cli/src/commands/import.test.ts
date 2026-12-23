@@ -379,7 +379,7 @@ test("import: when a language fails after others were imported, the summary says
   );
 });
 
-// Regression (CLI-5): a symbolic link sent a file from outside the project to the instance.
+// Regression: a symbolic link sent a file from outside the project to the instance.
 test("import refuses to read through a link that leads outside the project", async () => {
   if (process.platform === "win32") return;
   await withProject({ "common.json": '{ "total": "OUTSIDE-SECRET" }' }, async (outside) => {

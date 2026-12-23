@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /**
- * The CLI's end-to-end harness (S4.10, S4.11): a real server in this process (the server's
+ * The CLI's end-to-end harness: a real server in this process (the server's
  * app and the real service on an in-memory database, on a random port), temporary copies of
  * the translation fixture, and the CLI run in-process or as the built bundle under Node.
  * Test code: it may start processes; the CLI never does.
@@ -150,7 +150,8 @@ export function bundled(bundle: string, node = process.execPath): Runner {
   return (args, options) => {
     const env = { ...process.env };
     for (const name of Object.keys(env)) {
-      if (name.startsWith("QUASO_") || name === "FORCE_COLOR") delete env[name];
+      const isLlmKey = name === "GEMINI_API_KEY" || name === "ANTHROPIC_API_KEY";
+      if (name.startsWith("QUASO_") || isLlmKey || name === "FORCE_COLOR") delete env[name];
     }
     const child = spawn(node, [bundle, ...args], {
       cwd: options.cwd,

@@ -1,0 +1,8 @@
+node_modules/
+.wrangler/
+# The setup key
+setup.env
+# Terraform's state and settings; commit .terraform.lock.hcl
+.terraform/
+*.tfstate*
+*.tfvars

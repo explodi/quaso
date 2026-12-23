@@ -120,7 +120,7 @@ test("updateSettings stores the merged settings; the Activity page doesn't list 
   expect(getRevision(instance.sql)).toStrictEqual(revision + 1);
   const info = await instance.service.getProject(ANONYMOUS, {});
   expect(info.name).toBe("Wayfarer");
-  // The Activity page shows uploads, jobs, reviews, imports and renames (design §6), in
+  // The Activity page shows uploads, jobs, reviews, imports and renames, in
   // the types the API knows: settings changes go to the log.
   const activity = (await instance.service.getActivity(ANONYMOUS, {})).items;
   expect(activity.map((item) => item.type)).toStrictEqual(["upload"]);
@@ -592,7 +592,7 @@ test("upload --rename after the LLM translated the new key: the old key's transl
   ]);
 });
 
-test("renameKey moves translations and history, as upload --rename does (S10.1)", async () => {
+test("renameKey moves translations and history, as upload --rename does", async () => {
   using instance = await project();
   const { service, admin } = instance;
   write(instance, "common.json", "menu.play", "de", "Spielen");

@@ -1,112 +1,90 @@
-# @quaso-i18n/cli
+# Quaso CLI
 
-Quaso's command-line interface (CLI) uploads JSON and Markdown source files for **i18next and ICU MessageFormat** projects, downloads translations,
-starts translation jobs, checks progress, and imports existing translations. Commands do not
-prompt for input in scripts: only `quaso upload` asks a question, in a terminal, before it replaces
-settings set on the website. JSON output and exit codes support scripts, continuous integration
-(CI), and AI agents.
+Translate your game from the command line. **Ship every language today, proofread tomorrow.**
 
-A small project needs no instance: with `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` set,
-`npx quaso translate` asks the LLM itself and writes the translation files. See
-[Translate without an instance](../../docs/translate-without-an-instance.md).
+Quaso reads your i18next JSON, ICU MessageFormat and Markdown files, asks Gemini or Claude for the
+missing translations, checks every answer, and writes the files your game loads. You need no
+server. Add one when people want to proofread.
 
-For ICU projects, enable **ICU MessageFormat** in the instance's **Settings → Placeholders** before
-uploading. Leave it off for i18next JSON v4. Both use the same CLI commands and file mappings;
-see the [message format guide](../../docs/file-formats.md#choose-your-message-format).
+## Start
 
-## Quick start
-
-You need a Quaso instance and an API key with the `upload` scope. Create the key while signed in as an administrator,
-in **Account → API keys**. The CLI runs on Node 22 or later. Its published
-package contains one JavaScript file with no separate runtime dependencies.
-
-These examples follow current `main`. For a tagged release, use the matching CLI version and its
-documentation. Install the CLI in your game repository:
+You need Node.js 22.13 or later, and an API key from
+[Google AI Studio](https://aistudio.google.com/apikey) or
+[Claude](https://platform.claude.com/settings/keys). In your game's repository:
 
 ```sh
-npm install --save-dev @quaso-i18n/cli@main
-export QUASO_HOSTNAME=translate.yourgame.com
-export QUASO_API_KEY='your upload API key'
-npx quaso init --languages de,fr,pl
+npm install --save-dev @quaso-i18n/cli
+npx quaso init --languages de,fr,ja
+export GEMINI_API_KEY="your key"    # or ANTHROPIC_API_KEY
+npx quaso translate
 ```
 
-Replace the hostname and key with your values. These environment commands use a POSIX shell.
-Check the generated `quaso.config.json` before uploading: by default it reads English source files
-from `src/locales/en/**/*.json` and writes translations to `src/locales/{lang}/{path}`.
+`init` finds your source files, in folders such as `src/locales/en`, `public/locales/en` or
+`locales/en.json`, and writes `quaso.config.json`. `translate` writes the translations beside them,
+and `quaso.lock.json`, which records the source text each translation was made for. Commit both
+with your translations.
+
+Run `npx quaso translate` again after you change the source text: it translates only what is new or
+changed. If the provider stops answering, or you press Ctrl-C, the finished translations are saved
+and the next run goes on from there. To see the size of a run first, use `--dry-run`; it needs no
+key.
+
+In continuous integration (CI), fail a build that has missing or outdated translations. This needs
+no key either:
 
 ```sh
-npx quaso upload --dry-run
+npx quaso status --fail-on untranslated,outdated
+```
+
+Next: [use Quaso without a server](https://quaso.tubatuba.net/docs/translate-with-the-cli),
+and [tell the LLM about your game](https://quaso.tubatuba.net/docs/context-files).
+
+## Work with a team
+
+A [Quaso server](https://quaso.tubatuba.net/docs/choose-how-to-run) is a small program that you run
+yourself, where people proofread in the browser. Set its address and an API key, and use the same config file:
+
+```sh
+export QUASO_HOSTNAME=translate.example.com
+export QUASO_API_KEY="your API key"
 npx quaso upload
+npx quaso translate
 npx quaso download
-npx quaso status --fail-on untranslated
 ```
 
-Translate on the website between upload and download. With a Gemini key configured, use
-`npx quaso translate` to start and wait for a translation job. Upload can also start a job when
-automatic translation is enabled; use `npx quaso upload --wait` to wait for it.
-
-## Connecting
-
-`QUASO_HOSTNAME` accepts a hostname, which uses HTTPS, or a full URL such as
-`http://localhost:8000`; plain `http://` is only for `localhost`, `127.0.0.1` and `[::1]`. The API
-key comes only from `QUASO_API_KEY`; never commit it. With a key set, the CLI only connects to
-`QUASO_HOSTNAME` and refuses a `hostname` that only the config file names, so a cloned repository
-can't send your key to its own server.
-
-For an administrator's key, the `read` scope permits download and status; `upload` also permits
-upload, import, and translation jobs. Each key follows its creator's current permissions. A
-manager's upload key can translate assigned languages but cannot upload, import, download, or
-read status. Deleting the creator's account disables the key. Commit the config and package lockfile so the team shares the same
-paths and CLI version.
+You can run a server [on Cloudflare](https://quaso.tubatuba.net/docs/deploy-cloudflare) or
+[with Docker](https://quaso.tubatuba.net/docs/deploy-docker). Anyone who can open a server can
+read its text.
 
 ## Commands
 
-Run `npx quaso <command> --help` for every option. The main commands are:
+| Command          | What it does                                                | Needs a server |
+| ---------------- | ----------------------------------------------------------- | -------------- |
+| `init`           | Finds your source files and writes `quaso.config.json`      | No             |
+| `translate`      | Translates what is missing or outdated                      | No             |
+| `status`         | Shows progress; `--fail-on` makes it a check for CI         | No             |
+| `upload`         | Sends the source files                                      | Yes            |
+| `download`       | Writes the translation files                                | Yes            |
+| `import`         | Sends translations you already have                         | Yes            |
+| `convert-to-icu` | Moves the project from i18next plurals to ICU MessageFormat | Yes            |
 
-| Command           | Purpose                                                                                   |
-| ----------------- | ----------------------------------------------------------------------------------------- |
-| `init`            | Create a config; use `--from-crowdin` to convert a Crowdin layout.                        |
-| `upload`          | Send source files and report changes; preview with `--dry-run`.                           |
-| `download`        | Write translations; use `--at` for a published version from a past time.                  |
-| `translate`       | Start a translation job and wait; preview its scope with `--dry-run`.                     |
-| `status`          | Show progress; use `--fail-on untranslated,outdated,green` to enforce release conditions. |
-| `import`          | Read existing translations as `--as green` or `--as blue`; preview with `--dry-run`.      |
-| `convert-to-icu`  | Move the project and its source files from i18next to ICU MessageFormat; `--dry-run`.     |
-| `version`, `help` | Print the version or command help.                                                        |
-
-By default, download includes current accepted values, including outdated translations. Pending suggestions
-are excluded. Missing translations use source text unless the config sets `untranslated` to
-`omit`. Set `outdated` to `omit` to leave out older-source translations. Your app must supply
-source-language text for omitted entries. `status --fail-on` has no condition for quality assurance (QA) errors; review those counts
-separately.
-
-Every command accepts `--json`, `--cwd <dir>`, `--config <path>`, `--help`, and `--version`.
-With `--json`, the CLI writes one JSON result or handled error to stdout, with a `schemaVersion`.
-Progress and errors go to stderr. Set `NO_COLOR` to disable terminal colors.
+`npx quaso <command> --help` lists the options. Every command takes `--json`, for scripts and AI
+agents. Keys come only from environment variables.
 
 ## Exit codes
 
-| Code | Meaning                                                                 |
-| ---- | ----------------------------------------------------------------------- |
-| 0    | Success.                                                                |
-| 1    | Unexpected error.                                                       |
-| 2    | Invalid usage or config.                                                |
-| 3    | Authentication or permission problem.                                   |
-| 4    | Network or server failure; check the instance before repeating a write. |
-| 5    | Invalid source file, such as a duplicate JSON key.                      |
-| 6    | Some items were refused or failed; read the result for details.         |
-| 7    | A `status --fail-on` condition is met.                                  |
+| Code | Meaning                                                                |
+| ---- | ---------------------------------------------------------------------- |
+| 0    | Success                                                                |
+| 1    | Unexpected error                                                       |
+| 2    | Bad usage or invalid config                                            |
+| 3    | Missing or refused API key, or a key without the permission            |
+| 4    | Network error, or the server or the LLM provider does not answer       |
+| 5    | Invalid source file, such as a JSON syntax error                       |
+| 6    | Finished, but some items were refused or failed; the output lists them |
+| 7    | A `status --fail-on` condition is met                                  |
+| 130  | Stopped with Ctrl-C; finished translations are saved                   |
+| 143  | Stopped by the system; finished translations are saved                 |
 
-## Safety
-
-Download keeps files with local edits and exits with code 6; import the changes or review them
-before using `--overwrite-local`. Keep `.quaso/` ignored by Git. `--prune` does not protect local
-edits in files whose source is gone, so check its dry-run list before deleting them.
-
-The CLI checks output paths before writing and refuses writes outside the project folder or over
-source files, except `convert-to-icu`, which rewrites the source files once they match the
-instance's. It does not follow HTTP redirects, start other programs, or run Git. Use previews,
-review downloaded changes, and run your game tests before committing translations.
-
-See the [full CLI reference](https://github.com/explodi/quaso/blob/main/docs/cli.md) for config
-fields, command options, JSON results, retry behavior, and safety checks.
+See the [full CLI reference](https://quaso.tubatuba.net/docs/cli). Quaso is
+[open source](https://github.com/explodi/quaso) under the MIT license.
