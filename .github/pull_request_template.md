@@ -1,10 +1,2 @@
-<!-- Link the related issue, if there is one. -->
-
-**What this changes**
-
-**How it was tested**
-
-- [ ] Relevant checks pass; list the commands and results above (`npm run check` for code changes)
-- [ ] Documentation matches any changed behavior; `npm run site:build` passes for documentation changes
-- [ ] New dependencies (if any) are justified below: what they save, and why Node's built-ins or a small
-      module won't do
+<!-- What changes for people who use or host Quaso, and anything they must do. This text becomes the commit
+message and the release notes. Leave it empty if the change needs no release. Say in a comment how you tested. -->

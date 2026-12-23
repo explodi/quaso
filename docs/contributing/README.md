@@ -133,7 +133,7 @@ change its number.
    npm run cf:test
    ```
 
-5. Run `npm run check`. Describe changes that operators notice in `CHANGELOG.md`.
+5. Run `npm run check`. Say in the pull request's description what operators notice.
 
 [Test upgrades](testing.md#test-upgrades) explains how to keep a database of a released version.
 
@@ -142,7 +142,9 @@ change its number.
 1. Keep the change small. Add a test for each bug that you correct.
 2. Run `npm run check`. For a change to the website, also run `npm run e2e`. For a change to the
    documentation, run `npm run site:build`.
-3. Describe the problem, the new behavior and how you tested it. Add screenshots of visible changes.
+3. Write the description for people who use or host Quaso: what changes, and anything they must do. It becomes
+   the commit message and the release notes. Leave it empty if the change needs no release.
+4. Say in a comment how you tested the change. Add screenshots of visible changes there too.
 
 CI runs the same checks on every pull request. In a fork, turn on branch protection for `main` to make a
 failed check block the merge.

@@ -46,7 +46,7 @@ QUASO_IMAGE=explodi/quaso:1.0.120
 ```
 
 Three kinds of tag exist: `1.0.120` never changes, `1.0` gets each new 1.0 version, and `latest` gets
-every version. The [changelog](../CHANGELOG.md) lists what changed. The CLI and the server use the same
+every version. The [release notes](https://github.com/explodi/quaso/releases) say what changed. The CLI and the server use the same
 numbers, and you can update one before the other.
 
 ## Go back to an earlier version

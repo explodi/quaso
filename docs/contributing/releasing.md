@@ -1,13 +1,9 @@
 # Release Quaso
 
-Every push to `main` that passes all checks becomes a Quaso version. This page says what the numbers mean,
+A pull request merged into `main` becomes a Quaso version when all checks pass. This page says what the numbers mean,
 how to publish a version, and how to set up publishing for a fork.
 
-To raise the minor number, run this command and merge the change:
-
-```sh
-npm version minor --no-git-tag-version
-```
+To raise the major or minor number, see [the steps](#raise-the-major-or-minor-number).
 
 ## What the numbers mean
 
@@ -47,17 +43,26 @@ version 1, and `latest` is the newest of all.
 
 ## Publish a version
 
-1. Describe the changes that users or operators notice in `CHANGELOG.md`, in the same pull request. Say too
-   when operators must add something to their own `wrangler.jsonc` or `compose.yaml`.
+1. Write the pull request's description for people who use or host Quaso. Say when operators must add something
+   to their own `wrangler.jsonc` or `compose.yaml`.
 2. Merge the pull request into `main`.
 3. Open the **Release** workflow on GitHub and wait until it is green.
 
 The workflow `.github/workflows/release.yml` counts the commits and runs every check. Then it pushes the
 image to Docker Hub, publishes the CLI to npm, tags the commit, and publishes the website.
 
+Each version gets a GitHub release. Its notes are the descriptions of the pull requests since the last version:
+GitHub squashes a pull request into one commit, with the title and the description as the message. To correct
+the notes later, edit the release.
+
 The tag `v1.0.120` means that the image and the CLI of that version exist. The
 [Cloudflare guide](../deploy-cloudflare.md) uses the source and the image of the newest tag, so it needs no
 package of its own.
+
+### Merge without a release
+
+Leave the pull request's description empty. The checks run, but nothing is published, not even the website. The
+change is part of the next version, whose notes do not mention it.
 
 ### If a run fails
 
@@ -67,20 +72,12 @@ package of its own.
 
 ### Raise the major or minor number
 
-Run one of these commands and merge the change to the root `package.json` and `package-lock.json`:
+Run one of these commands and merge the change to `package.json` and `package-lock.json`. In the description, say
+what is new since the last number:
 
 ```sh
 npm version minor --no-git-tag-version
 npm version major --no-git-tag-version
-```
-
-### Announce a version
-
-The workflow makes no GitHub release, because a release sends an email to everyone who watches the
-repository. To announce a version that is already published:
-
-```sh
-gh release create v1.1.140 --verify-tag --title "Quaso 1.1" --generate-notes
 ```
 
 ### Update the sample game
@@ -110,11 +107,6 @@ Version `1.0.118` of `explodi/quaso` is published. Its maintainer still does the
    ```
 
 4. Delete the old Docker Hub tags that start with `sha-` or `1.0.0-rc.`.
-5. On the day of the launch, announce the version. Replace `1.0.N` with its number:
-
-   ```sh
-   gh release create v1.0.N --verify-tag --title "Quaso 1.0" --notes "Your text"
-   ```
 
 ## Set up publishing for a fork
 
@@ -140,7 +132,9 @@ In a fork, the workflow runs the checks and publishes nothing until you turn pub
 4. Add the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`. The token needs permission to read
    and write the image. The image is `<GitHub owner>/quaso`, or the value of the repository variable
    `DOCKERHUB_IMAGE`. Write its name in `deploy/cloudflare/wrangler.example.jsonc` too.
-5. Set the repository variable `PUBLISH` to `true`. Remove it to stop publishing.
+5. In **Settings → General → Pull Requests**, allow only squash merging, with **Pull request title and
+   description** as the default message. The release notes come from it.
+6. Set the repository variable `PUBLISH` to `true`. Remove it to stop publishing.
 
 ### Publish the website
 

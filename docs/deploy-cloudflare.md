@@ -126,8 +126,8 @@ Write the new number on the `"image"` line in `wrangler.jsonc`, and deploy:
 npx wrangler deploy
 ```
 
-If you forget the number, the deploy stops and shows it. The [changelog](../CHANGELOG.md) says when your file
-needs another change.
+If you forget the number, the deploy stops and shows it. The [release notes](https://github.com/explodi/quaso/releases) say when
+your file needs another change.
 
 **Do not copy the example file again.** You would lose your names and your domain, and Wrangler could create a
 second, empty server.

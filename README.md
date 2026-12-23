@@ -62,7 +62,7 @@ game never connects to Quaso.
 
 - [Documentation](docs/README.md): guides, reference pages and answers.
 - [Quaso Quest](examples/demo-game/README.md): a small game to play and translate.
-- [Changelog](CHANGELOG.md): what changed for people who use or host Quaso.
+- [Releases](https://github.com/explodi/quaso/releases): what changed in each version.
 - [Contributing](CONTRIBUTING.md): start Quaso from source with sample data.
 
 ## License

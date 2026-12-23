@@ -15,8 +15,10 @@ code follows. The [testing guide](docs/contributing/testing.md) lists the browse
 
 ## Pull requests
 
-- Keep each change small. Say what the problem was, how Quaso behaves now, and how you checked it.
-- Add a test for a bug you fix, and screenshots for a change people can see.
+- Keep each change small. Write the description for people who use or host Quaso: it becomes the commit
+  message and the release notes. Leave it empty if the change needs no release.
+- Say in a comment how you checked the change, with screenshots if people can see it.
+- Add a test for a bug you fix.
 - Give a reason for each new dependency.
 - Never edit a released database migration. Follow
   [Adding a migration](docs/contributing/README.md#adding-a-migration) to add one.
