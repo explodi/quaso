@@ -12,7 +12,6 @@ import {
   type PromptString,
   renderPrompt,
   renderTemplate,
-  RESPONSE_SCHEMA,
   responseSchemaFor,
 } from "./prompt.ts";
 
@@ -373,7 +372,21 @@ test("prompt: the answer's schema requires the plural forms every plural string 
       { ...ordinal, forms: ["one", "other"] },
     ]),
   ).toStrictEqual(["one", "other"]);
-  expect(responseSchemaFor([text])).toStrictEqual(RESPONSE_SCHEMA);
+});
+
+test("prompt: without a plural string, the answer's schema takes only a text", () => {
+  const icuPlural = {
+    id: "s1",
+    kind: "text" as const,
+    english: "{count, plural, one {# coin} other {# coins}}",
+  };
+  const schema = responseSchemaFor([icuPlural]) as {
+    properties: { translations: { items: { properties: object; required: string[] } } };
+  };
+  const item = schema.properties.translations.items;
+  expect(item.properties).toHaveProperty("text");
+  expect(item.properties).not.toHaveProperty("forms");
+  expect(item.required).toStrictEqual(["id", "text"]);
 });
 
 test("prompt: ICU projects get the ICU rules; others don't", () => {

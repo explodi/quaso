@@ -42,86 +42,101 @@ export const DEFAULT_SYSTEM =
   "You are a professional translator of games and apps. Follow the instructions in the " +
   "request exactly, and answer only with JSON in the given schema.";
 
-/** The answer's JSON schema. */
-export const RESPONSE_SCHEMA: JsonSchemaObject = {
+const TEXT_SCHEMA: JsonSchemaObject = {
+  type: "string",
+  description: "The translation of a text string",
+};
+
+const FORMS_SCHEMA: JsonSchemaObject = {
   type: "object",
-  properties: {
-    translations: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          id: { type: "string", description: "The string's id, as given" },
-          referenceNotes: {
-            type: "array",
-            description: "Optional meaning differences in a reference translation",
-            items: {
-              type: "object",
-              required: ["language", "notes"],
-              properties: {
-                language: { type: "string" },
-                notes: {
-                  type: "array",
-                  items: {
-                    type: "object",
-                    required: ["kind", "explanation"],
-                    properties: {
-                      kind: { type: "string", enum: ["changed", "omission", "grammar"] },
-                      source: { type: "string" },
-                      translation: { type: "string" },
-                      explanation: { type: "string" },
+  description: "The forms of a plural string: exactly those asked for",
+  properties: Object.fromEntries(
+    PLURAL_CATEGORIES.map((category) => [category, { type: "string" }]),
+  ),
+};
+
+/** An answer's schema, with the fields that hold a string's translation. */
+function answerSchema(
+  translationFields: Record<string, JsonSchemaObject>,
+  required: string[],
+): JsonSchemaObject {
+  return {
+    type: "object",
+    properties: {
+      translations: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            id: { type: "string", description: "The string's id, as given" },
+            referenceNotes: {
+              type: "array",
+              description: "Optional meaning differences in a reference translation",
+              items: {
+                type: "object",
+                required: ["language", "notes"],
+                properties: {
+                  language: { type: "string" },
+                  notes: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      required: ["kind", "explanation"],
+                      properties: {
+                        kind: { type: "string", enum: ["changed", "omission", "grammar"] },
+                        source: { type: "string" },
+                        translation: { type: "string" },
+                        explanation: { type: "string" },
+                      },
                     },
                   },
                 },
               },
             },
+            ambiguous: {
+              type: "string",
+              description:
+                "Optional: one sentence explaining an ambiguous source and the interpretation chosen",
+            },
+            ...translationFields,
           },
-          ambiguous: {
-            type: "string",
-            description:
-              "Optional: one sentence explaining an ambiguous source and the interpretation chosen",
-          },
-          text: { type: "string", description: "The translation of a text string" },
-          forms: {
-            type: "object",
-            description: "The forms of a plural string: exactly those asked for",
-            properties: Object.fromEntries(
-              PLURAL_CATEGORIES.map((category) => [category, { type: "string" }]),
-            ),
-          },
+          required,
+          propertyOrdering: [
+            "id",
+            ...Object.keys(translationFields),
+            "referenceNotes",
+            "ambiguous",
+          ],
         },
-        required: ["id"],
-        propertyOrdering: ["id", "text", "forms", "referenceNotes", "ambiguous"],
       },
     },
-  },
-  required: ["translations"],
-};
+    required: ["translations"],
+  };
+}
+
+/** The answer's JSON schema, for text and plural strings alike. */
+export const RESPONSE_SCHEMA = answerSchema({ text: TEXT_SCHEMA, forms: FORMS_SCHEMA }, ["id"]);
+
+/** The answer's JSON schema for a batch without plural strings. */
+const TEXT_RESPONSE_SCHEMA = answerSchema({ text: TEXT_SCHEMA }, ["id", "text"]);
 
 /**
  * The answer's JSON schema for a batch: `RESPONSE_SCHEMA`, with `forms` requiring the
  * categories every plural string of the batch needs. Models skip forms the prompt asks for
  * when the schema lets them (French `many`, for 1000000, especially); structured output
  * enforces a required one. The forms only some strings need stay optional.
+ *
+ * Without a plural string, the schema has no `forms` and requires `text`: offered `forms`,
+ * models split an ICU plural message, which is one text, into them.
  */
 export function responseSchemaFor(strings: readonly ProviderString[]): JsonSchemaObject {
   const formSets = strings.flatMap((string) => (string.forms ? [string.forms] : []));
-  if (formSets.length === 0) return RESPONSE_SCHEMA;
+  const hasPluralStrings = formSets.length > 0;
+  if (!hasPluralStrings) return TEXT_RESPONSE_SCHEMA;
   const required = formSets[0].filter((category) =>
     formSets.every((set) => set.includes(category)),
   );
-  const translations = RESPONSE_SCHEMA.properties as Record<string, JsonSchemaObject>;
-  const item = translations.translations.items as JsonSchemaObject;
-  const properties = item.properties as Record<string, JsonSchemaObject>;
-  return {
-    ...RESPONSE_SCHEMA,
-    properties: {
-      translations: {
-        ...translations.translations,
-        items: { ...item, properties: { ...properties, forms: { ...properties.forms, required } } },
-      },
-    },
-  };
+  return answerSchema({ text: TEXT_SCHEMA, forms: { ...FORMS_SCHEMA, required } }, ["id"]);
 }
 
 /** A string of a batch, as the prompt shows it. */
@@ -281,7 +296,7 @@ export function formExamples(
 
 /** How to translate ICU MessageFormat, for projects that use it; part of `%pluralForms%`. */
 export const ICU_RULES =
-  "The strings use ICU MessageFormat. In a block such as {style, select, masculine {…} other {…}} or {count, plural, one {# item} other {# items}}, keep the argument, the block type and the case keys as written, and translate only the text inside each case. A select block keeps exactly the source text's cases, unless it is on one of the string's \"arguments\". A plural or selectordinal block has one case for each of the plural or ordinal forms above, plus the source text's exact cases such as =0. Keep # directly in a plural or selectordinal case: inside an intervening select block it becomes a literal hash, not the number. When both a declared argument and a count vary, put the select outside the plural, with a complete plural block inside each select case. # renders a numeral in digits, not words: every case, including many, must be grammatical with that numeral. In French and Spanish, # does not stand for the word million or millón, so it does not itself call for de before the noun. Write a literal brace as '{' or '}'.";
+  "The strings use ICU MessageFormat. In a block such as {style, select, masculine {…} other {…}} or {count, plural, one {# item} other {# items}}, keep the argument, the block type and the case keys as written, and translate only the text inside each case. A string without a \"forms\" field is one text even when it is a plural block: answer with the whole message, block included, in \"text\". A select block keeps exactly the source text's cases, unless it is on one of the string's \"arguments\". A plural or selectordinal block has one case for each of the plural or ordinal forms above, plus the source text's exact cases such as =0. Keep # directly in a plural or selectordinal case: inside an intervening select block it becomes a literal hash, not the number. When both a declared argument and a count vary, put the select outside the plural, with a complete plural block inside each select case. # renders a numeral in digits, not words: every case, including many, must be grammatical with that numeral. In French and Spanish, # does not stand for the word million or millón, so it does not itself call for de before the noun. Write a literal brace as '{' or '}'.";
 
 /**
  * How to use a string's `arguments`, for batches that have some; part of `%pluralForms%`,
