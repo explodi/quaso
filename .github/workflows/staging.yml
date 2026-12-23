@@ -34,6 +34,8 @@ jobs:
       STAGING_URL: ${{ vars.STAGING_URL }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: v${{ inputs.version }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
@@ -42,18 +44,15 @@ jobs:
       - run: npm run e2e:browser
       - run: npm run build:cli
       - name: Deploy the published version
+        working-directory: deploy/cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          VERSION: ${{ inputs.version }}
+          IMAGE: ${{ vars.DOCKERHUB_IMAGE || format('{0}/quaso', github.repository_owner) }}:${{ inputs.version }}
         run: |
-          package="$(jq --raw-output .name packages/cloudflare/package.json)"
-          # Outside the checkout, where npm would find the workspace of the same name.
-          mkdir "$RUNNER_TEMP/quaso" && cd "$RUNNER_TEMP/quaso"
-          npm install --save-exact "$package@$VERSION"
-          cp "node_modules/$package/example/wrangler.jsonc" .
-          # The Worker, the database and the bucket.
-          sed -i 's/"quaso"/"quaso-staging"/' wrangler.jsonc
+          # The names of the Worker, the database and the bucket, then the image.
+          sed -e 's/"quaso"/"quaso-staging"/' -e "s|docker.io/.*:VERSION|docker.io/$IMAGE|" \
+            wrangler.example.jsonc > wrangler.jsonc
           npx wrangler deploy
       - name: Wait for the published server
         env:

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Every push to main becomes a version: MAJOR.MINOR from package.json, then the number of commits.
-# When every check passes, the image goes to Docker Hub, the CLI and the Cloudflare package to npm, and
-# the commit gets the tag v<version>. Nothing else publishes. See docs/contributing/releasing.md.
+# When every check passes, the image goes to Docker Hub, the CLI to npm, and the commit gets the tag
+# v<version>. Nothing else publishes. See docs/contributing/releasing.md.
 #
 # Publishing is off until the repository variable PUBLISH is "true", so a fork's pushes only run the
 # checks. npm trusts this file by its name: renaming it breaks publishing.
@@ -55,9 +55,9 @@ jobs:
     name: Acceptance
     uses: ./.github/workflows/acceptance.yml
 
-  packages:
-    # npm versions can't be replaced: these are the packages that `publish` uploads, byte for byte.
-    name: Build and test the numbered npm packages
+  package:
+    # npm versions can't be replaced: this is the package that `publish` uploads, byte for byte.
+    name: Build and test the numbered npm package
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -79,32 +79,16 @@ jobs:
         env:
           PACKAGE_HOMEPAGE: ${{ github.event.repository.homepage }}
       - run: node scripts/cli_e2e.ts --node "$CLI_NODE"
-      - run: npm run build:cloudflare
-        env:
-          QUASO_IMAGE: ${{ vars.DOCKERHUB_IMAGE || format('{0}/quaso', github.repository_owner) }}
-      - name: The Cloudflare package's example files deploy, in a dry run
-        run: |
-          package="$(jq --raw-output .name packages/cloudflare/dist/package.json)"
-          packed="$(npm pack --pack-destination "$RUNNER_TEMP" ./packages/cloudflare/dist)"
-          mkdir "$RUNNER_TEMP/quaso" && cd "$RUNNER_TEMP/quaso"
-          npm install --save-exact "../$packed"
-          cp "node_modules/$package/example/"* .
-          npx wrangler deploy --dry-run --containers-rollout none
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: cli-npm
           path: packages/cli/dist
           if-no-files-found: error
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: cloudflare-npm
-          path: packages/cloudflare/dist
-          if-no-files-found: error
 
   publish:
     name: Publish ${{ needs.version.outputs.version }}
     if: vars.PUBLISH == 'true'
-    needs: [version, checks, cloudflare, image, acceptance, packages]
+    needs: [version, checks, cloudflare, image, acceptance, package]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -158,15 +142,11 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # After the image, whose build would otherwise get these files in its context.
+      # After the image, whose build would otherwise get this folder in its context.
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: cli-npm
           path: cli-npm
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: cloudflare-npm
-          path: cloudflare-npm
 
       # A run that is started again finds what it published before (`npm view` succeeds). Without
       # --tag, npm itself refuses a version lower than the newest one published.
@@ -175,24 +155,11 @@ jobs:
         run: |
           package="$(jq --raw-output '"\(.name)@\(.version)"' package.json)"
           npm view "$package" version 2> /dev/null || npm publish --access public
-      # The image and the CLI are out by now, so a problem here fails the job after the tag.
-      - name: Publish the Cloudflare package to npm
-        id: cloudflare
-        continue-on-error: true
-        working-directory: cloudflare-npm
-        run: |
-          package="$(jq --raw-output '"\(.name)@\(.version)"' package.json)"
-          npm view "$package" version 2> /dev/null || npm publish --access public
 
-      # A tag means that the image and the CLI of that version exist.
+      # A tag means that the image and the CLI of that version exist: operators on Cloudflare deploy
+      # the newest one.
       - name: Tag the commit
         run: git push origin "$GITHUB_SHA:refs/tags/v$VERSION"
-
-      - name: The Cloudflare package is published too
-        if: steps.cloudflare.outcome == 'failure'
-        run: |
-          echo "::error::The image and the CLI are published, but not the Cloudflare package. npm must know the package and trust release.yml: see docs/contributing/releasing.md. Then choose Re-run failed jobs."
-          exit 1
 
   website:
     name: Website

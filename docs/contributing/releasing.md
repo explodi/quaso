@@ -47,16 +47,17 @@ version 1, and `latest` is the newest of all.
 
 ## Publish a version
 
-1. Describe the changes that users or operators notice in `CHANGELOG.md`, in the same pull request.
+1. Describe the changes that users or operators notice in `CHANGELOG.md`, in the same pull request. Say too
+   when operators must add something to their own `wrangler.jsonc` or `compose.yaml`.
 2. Merge the pull request into `main`.
 3. Open the **Release** workflow on GitHub and wait until it is green.
 
 The workflow `.github/workflows/release.yml` counts the commits and runs every check. Then it pushes the
-image to Docker Hub, publishes the CLI to npm, and tags the commit. The tag `v1.0.120` means that the image
-and the CLI of that version exist.
+image to Docker Hub, publishes the CLI to npm, tags the commit, and publishes the website.
 
-The workflow also publishes what the [Cloudflare guide](../deploy-cloudflare.md) needs. If only that part
-fails, the version still gets its tag and the run is red.
+The tag `v1.0.120` means that the image and the CLI of that version exist. The
+[Cloudflare guide](../deploy-cloudflare.md) uses the source and the image of the newest tag, so it needs no
+package of its own.
 
 ### If a run fails
 
@@ -107,21 +108,8 @@ Before the merge into `main`:
    If you set it after the merge, run the **Release** workflow again. Leave no time between the two: until
    the first version is out, `npm install @quaso-i18n/cli` installs an old test build.
 
-The first **Release** run ends red, because npm does not know `@quaso-i18n/cloudflare` yet. The image, the
-CLI and the tag are published by then, but not the website. Create the package from the files that the run built. You need npm
-11.15 or later:
-
-```sh
-gh run download <run-id> --repo explodi/quaso --name cloudflare-npm --dir cloudflare-npm
-cd cloudflare-npm
-npm publish --access public
-npm trust github @quaso-i18n/cloudflare --file release.yml --repo explodi/quaso --allow-publish
-```
-
-Then choose **Re-run failed jobs**. npm cancels the trust if the workflow publishes nothing within two days,
-so merge another change in that time. Until this step is done, the Cloudflare guide does not work.
-
-Test the [Cloudflare guide](../deploy-cloudflare.md) on a real account before you announce the version.
+Then merge, and wait until the **Release** run is green. Test the [Cloudflare guide](../deploy-cloudflare.md) on
+a real account before you announce the version.
 
 After that, in this order. Replace `1.0.N` with its number:
 
@@ -162,16 +150,13 @@ After that, in this order. Replace `1.0.N` with its number:
    gh release create v1.0.N --verify-tag --title "Quaso 1.0" --notes "Your text"
    ```
 
-Two settings do not depend on the version. Turn on private vulnerability reporting in the GitHub
-repository, because `SECURITY.md` sends people there. Write a contact address in `CODE_OF_CONDUCT.md`.
-
 ## Set up publishing for a fork
 
 In a fork, the workflow runs the checks and publishes nothing until you turn publishing on.
 
-1. In `packages/cli/package.json` and `packages/cloudflare/package.json`, set `name` to an npm package name
-   that you own. Run `npm install`, and commit `package-lock.json` too.
-2. Publish each package one time by hand, because npm trusts a workflow only for a package that exists. You
+1. In `packages/cli/package.json`, set `name` to an npm package name that you own. Run `npm install`, and
+   commit `package-lock.json` too.
+2. Publish the package one time by hand, because npm trusts a workflow only for a package that exists. You
    need npm 11.15 or later:
 
    ```sh
@@ -182,14 +167,13 @@ In a fork, the workflow runs the checks and publishes nothing until you turn pub
    npm trust github @yourname/quaso-cli --file release.yml --repo yourname/quaso --allow-publish
    ```
 
-   For the Cloudflare package, use `QUASO_IMAGE=yourname/quaso npm run build:cloudflare` and the folder
-   `packages/cloudflare/dist`. Then undo the change to the root `package.json`.
+   Then undo the change to the root `package.json`.
 
 3. On the npm website, open **Settings → Publishing access** for the package. Choose **Require two-factor
    authentication and disallow tokens**.
 4. Add the repository secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`. The token needs permission to read
    and write the image. The image is `<GitHub owner>/quaso`, or the value of the repository variable
-   `DOCKERHUB_IMAGE`.
+   `DOCKERHUB_IMAGE`. Write its name in `deploy/cloudflare/wrangler.example.jsonc` too.
 5. Set the repository variable `PUBLISH` to `true`. Remove it to stop publishing.
 
 ### Publish the website

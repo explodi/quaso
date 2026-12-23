@@ -20,7 +20,7 @@ language that isn't their first.
 
 ## Reporting
 
-**TODO for the project's owner: give a private address for reports here.**
+Write to [cristian@informationsuperhighway.games](mailto:cristian@informationsuperhighway.games).
 
 Reports are handled confidentially. Maintainers may remove content, and warn or ban participants who
 break this code, in any of the project's spaces.

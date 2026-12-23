@@ -3,14 +3,12 @@
  * The public Worker serves the website itself, and caches reads and forwards requests to the
  * server in the container; storage handlers are private outbound bindings.
  */
-import { API_BASE } from "@quaso/core";
 import { type Logger } from "@quaso/service";
 import { serveWithCache } from "./cache.ts";
 import { serveWebsite } from "./website.ts";
 import { CONTAINER_NAME, locationHint, QuasoContainer } from "./container.ts";
 import { createLogger } from "./log.ts";
 import { servePublishedFile } from "./files.ts";
-import { addVersionProblem } from "./version_check.ts";
 export { QuasoContainer };
 export { ContainerProxy } from "@cloudflare/containers";
 
@@ -129,8 +127,7 @@ async function toContainer(
     });
     return unavailable();
   }
-  const isAdminInfo = request.method === "GET" && url.pathname === `${API_BASE}/admin`;
-  return isAdminInfo && response.ok ? await addVersionProblem(response) : response;
+  return response;
 }
 
 /**

@@ -1,16 +1,12 @@
 // SPDX-License-Identifier: MIT
-// For work in the repository: `npm run cf:dev`, the generated types and the Worker's bundle.
-// Operators deploy with their own copy of deploy/cloudflare/wrangler.jsonc.
+// For work in the repository: `npm run cf:dev`, which builds the container's image, and the
+// generated types. Operators deploy with a copy of deploy/cloudflare/wrangler.example.jsonc.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "quaso",
   "main": "src/worker.ts",
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
-  "alias": {
-    "@quaso/core": "../core/mod.ts",
-    "@quaso/service": "../service/mod.ts",
-  },
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
   // The website is served by the Worker, so it loads while the container sleeps. The
   // Worker runs first for every path: it routes the server's paths to the container and

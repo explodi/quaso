@@ -1,8 +1,9 @@
-node_modules/
-.wrangler/
+# Your settings: an update must never change them
+wrangler.jsonc
 # The setup key
 setup.env
-# Terraform's state and settings; commit .terraform.lock.hcl
+# Terraform's state and settings
 .terraform/
+.terraform.lock.hcl
 *.tfstate*
 *.tfvars

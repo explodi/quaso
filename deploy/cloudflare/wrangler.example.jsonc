@@ -1,10 +1,12 @@
+// The file to deploy Quaso with. Copy it to wrangler.jsonc, which git ignores, and change the copy.
 {
-  "$schema": "node_modules/wrangler/config-schema.json",
+  "$schema": "../../node_modules/wrangler/config-schema.json",
 
   // The Worker, whose address is https://quaso.<your account>.workers.dev, its database and its
   // bucket. The first deploy creates all three; later deploys find them by name.
-  // For a second instance, change the three names in a new copy of the example, not in a copy of
-  // this file: Wrangler writes the database's ID below, and the ID wins over the name.
+  // For a second server, clone the repository again and change the three names in a new copy of the
+  // example, not in a copy of a deployed file: Wrangler writes the database's ID below, and the ID
+  // wins over the name.
   "name": "quaso",
   "d1_databases": [{ "binding": "DB", "database_name": "quaso" }],
   "r2_buckets": [{ "binding": "BACKUPS", "bucket_name": "quaso" }],
@@ -21,8 +23,9 @@
 
   "containers": [
     {
-      // An update changes this version and the npm package's together: they must be the same.
-      "image": "docker.io/explodi/quaso:1.0.0",
+      // In place of VERSION, write the version you checked out: 1.0.120 for the tag v1.0.120.
+      // Change it with every update. The deploy stops if the two differ.
+      "image": "docker.io/explodi/quaso:VERSION",
       "class_name": "QuasoContainer",
       "instance_type": "basic",
       "max_instances": 1,
@@ -30,9 +33,13 @@
   ],
 
   // Quaso itself: nothing below needs a change.
-  "main": "node_modules/@quaso-i18n/cloudflare/worker.js",
+  "main": "../../packages/cloudflare/src/worker.ts",
+  "build": {
+    "command": "node scripts/check_cloudflare_version.ts && npm run build:web -- --sourcemap false",
+    "cwd": "../..",
+  },
   "assets": {
-    "directory": "node_modules/@quaso-i18n/cloudflare/assets",
+    "directory": "../../packages/web/dist",
     "binding": "ASSETS",
     "run_worker_first": true,
   },

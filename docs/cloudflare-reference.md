@@ -4,8 +4,8 @@ A Quaso server on Cloudflare is one Worker, one container, one database and one 
 account. This page lists the settings, and covers the tasks that few people need on the first day. To create a
 server, start with [Deploy on Cloudflare](deploy-cloudflare.md).
 
-Run the commands on this page in the folder that holds your `wrangler.jsonc` file. The examples use the name
-`quaso`.
+Run the commands on this page in the `deploy/cloudflare` folder of your clone, which holds your `wrangler.jsonc`
+file. The examples use the name `quaso`.
 
 ## How it fits together
 
@@ -49,7 +49,7 @@ the Cloudflare dashboard.
 | `database_id`                    | Not set        | Wrangler adds it on the first deploy. It wins over the name                                                             |
 | `bucket_name`                    | `quaso`        | The R2 bucket. The first deploy creates it, or uses the one that has this name                                          |
 | `routes`                         | Not set        | Your own domain. With it, the `workers.dev` address is off                                                              |
-| `image`                          | A version      | The server's version. It must be the same as the version of the npm package, and `latest` does not update it            |
+| `image`                          | A placeholder  | The server's version. It must be the version that you checked out: the deploy stops for any other value                 |
 | `instance_type`                  | `basic`        | The size of the container: a quarter of a CPU, 1 GiB of memory and 4 GB of disk                                         |
 | `vars` → `CONTAINER_SLEEP_AFTER` | `10m`          | How long the server stays awake after the last request, in `s`, `m` or `h`. A longer time costs more                    |
 | `vars` → `QUASO_PAUSED`          | Not set        | `true` stops the server, so that you can [go back in time](#go-back-in-time)                                            |
@@ -76,9 +76,16 @@ when no job is running.
 
 ## Run a second server
 
-Each server holds one project. For another game, or to test a new version first, start in a new folder with the
-steps in [Deploy](deploy-cloudflare.md#deploy). Before you run `npx wrangler deploy`, change all three names in
-`wrangler.jsonc`:
+Each server holds one project, and a clone holds the config file of one server. For another game, or to test a new
+version first, make a second clone:
+
+```sh
+git clone https://github.com/explodi/quaso quaso-staging
+cd quaso-staging
+```
+
+Continue with the steps in [Deploy](deploy-cloudflare.md#deploy) after the first two lines. Before you run
+`npx wrangler deploy`, change all three names in `wrangler.jsonc`:
 
 ```jsonc
 "name": "quaso-staging",
@@ -112,14 +119,20 @@ promise. You cannot move a database later: create a second server, and
 
 ## Deploy from CI
 
-Deploy once from your computer and commit the folder, with the database's ID that Wrangler added. Then store an
-API token and your account's ID as secrets of your CI service, in the `CLOUDFLARE_API_TOKEN` and
-`CLOUDFLARE_ACCOUNT_ID` variables. The job runs two commands:
+Deploy once from your computer. Then copy `wrangler.jsonc`, with the database's ID that Wrangler added, to a
+repository of your own, because Git ignores the file in the clone. Store an API token and your account's ID as
+secrets of your CI service, in the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` variables. The job runs
+these commands in your repository:
 
 ```sh
+git clone --depth 1 --branch v1.0.120 https://github.com/explodi/quaso
+cp wrangler.jsonc quaso/deploy/cloudflare/
+cd quaso/deploy/cloudflare
 npm ci
 npx wrangler deploy
 ```
+
+To update, change the version in the first command and on the `"image"` line.
 
 Create the token in the Cloudflare dashboard with these permissions:
 
@@ -130,8 +143,9 @@ Create the token in the Cloudflare dashboard with these permissions:
 
 ## Use Terraform
 
-You do not need Terraform. If you use it, the example file `main.tf` creates the database and the bucket, and then runs Wrangler,
-because Cloudflare's Terraform provider cannot create the container. The names come from `wrangler.jsonc`.
+You do not need Terraform. If you use it, the file `main.tf` in `deploy/cloudflare` creates the database and the
+bucket. Then it runs Wrangler, because Cloudflare's Terraform provider cannot create the container. The names come
+from `wrangler.jsonc`.
 
 Follow the steps in [Deploy](deploy-cloudflare.md#deploy), but replace the last command with these. The token
 needs the permissions from [Deploy from CI](#deploy-from-ci):
@@ -151,18 +165,24 @@ terraform_data.deploy (local-exec):   https://quaso.your-account.workers.dev
 Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
 ```
 
-For every later change, edit `wrangler.jsonc` or install a new version, and run `terraform apply` instead of
-`npx wrangler deploy`. Commit `.terraform.lock.hcl`, and keep Terraform's state file in a safe place outside Git.
+For every later change, edit `wrangler.jsonc` and run `terraform apply` instead of `npx wrangler deploy`. To
+update, follow the steps in [Update](deploy-cloudflare.md#update) with the same replacement. Terraform deploys
+when `wrangler.jsonc` or the version you checked out has changed. If you forget the new number, it stops and
+shows it.
+
+Terraform records what it created in the `terraform.tfstate` file, which Git also ignores. Keep a copy in a safe
+place.
 
 Terraform refuses to delete the database and the bucket. **If you remove their blocks from `main.tf`, you also
 remove this protection**, and the next `terraform apply` deletes your translations. To stop using Terraform,
-make it forget the storage before you delete `main.tf`:
+make it forget the storage, and then use only `npx wrangler deploy`:
 
 ```sh
 terraform state rm cloudflare_d1_database.quaso cloudflare_r2_bucket.quaso
 ```
 
-If Wrangler created the storage earlier, import it before the first `terraform apply`:
+If Wrangler created the storage earlier, or you lost the `terraform.tfstate` file, import the storage before the
+next `terraform apply`:
 
 ```sh
 terraform import cloudflare_d1_database.quaso <account-id>/<database-id>
@@ -198,8 +218,13 @@ Keep the last line of the output from step 3. It names a bookmark, which is the 
 
 To undo, follow the same steps with `--bookmark=<bookmark>` in place of `--timestamp`.
 
-To return to an earlier version of Quaso, choose a time before the update. Before step 4, install the earlier npm
-package and put the same number on the `"image"` line.
+To return to an earlier version of Quaso, choose a time before the update. Before step 4, get the earlier version
+and write its number on the `"image"` line:
+
+```sh
+git checkout v1.0.110
+npm ci
+```
 
 The files in R2 do not go back. A download can miss an earlier file if Quaso has deleted it since: see
 [History and retention](configuration.md#history-and-retention).
@@ -221,8 +246,8 @@ You can also [download a backup](backups.md#download-a-backup) from the website 
 A backup from any Quaso server restores into a new, empty one. The new server must have the same version as the
 old one, or a later one.
 
-1. Follow the steps in [Deploy](deploy-cloudflare.md#deploy) in a new folder, with
-   [three new names](#run-a-second-server) if the first server still exists. Keep `setup.env`.
+1. Follow the steps in [Deploy](deploy-cloudflare.md#deploy). If the first server still exists on Cloudflare, use
+   [a second clone with three new names](#run-a-second-server). Keep `setup.env`.
 2. Open the new address and wait for the setup page. Do **not** create an account.
 3. Send the backup with the setup key:
 
@@ -244,10 +269,13 @@ the JSON form and compress it with `gzip` first.
 [Move to another host](backups.md#move-to-another-host) has the steps around the restore: what to tell your team,
 what to compare, and when to change the domain.
 
-## Wrangler warnings
+## Warnings you can ignore
 
-Two warnings appear on each deploy. Neither stops it, and you have nothing to do:
+These messages are normal, and you have nothing to do:
 
+- **`You are in 'detached HEAD' state`.** Git says that you checked out a version, not a branch.
+- **`npm warn EBADENGINE`.** The warning asks for Node.js 26, which only work on Quaso itself needs. To deploy, 22.19
+  is enough.
 - **`DEPRECATED: Legacy container scheduling`.** Cloudflare has a newer way to start containers, but it cannot use
   an image from Docker Hub yet. Quaso uses the earlier way, and Cloudflare has announced no end date. Do not add
   a `scheduling_policy` setting yourself: the deploy then fails.
@@ -267,8 +295,15 @@ Two warnings appear on each deploy. Neither stops it, and you have nothing to do
 
 ## Fix a failed deploy
 
-Correct the cause, then run the same command again. Wrangler continues with what already exists.
+Correct the cause, then run the same command again. Wrangler continues with what already exists. If it prints a long
+report, look for the cause in the lines that start with `[custom build]`.
 
+- **`You checked out Quaso 1.0.121, but the image is "docker.io/explodi/quaso:1.0.120"`.** Write the version that you
+  checked out on the `"image"` line in `wrangler.jsonc`: the end of the message shows the whole line.
+- **`The checked-out commit is not a published version of Quaso`.** The clone is on a branch, or has no tags. Run the
+  command at the end of the message.
+- **`The Cloudflare application detection logic has been run in the root of a workspace`.** Run Wrangler in the
+  `deploy/cloudflare` folder.
 - **It stops at the R2 bucket.** Turn on R2 in the dashboard: see
   [Before you start](deploy-cloudflare.md#before-you-start).
 - **It stops at the container, after `Uploaded quaso`.** Check that the account is on the Workers Paid plan.
@@ -293,9 +328,8 @@ npx wrangler tail
   key from that file. If you never set one, the server's log contains a key.
 - **"The instance is paused. Try again soon."** The `QUASO_PAUSED` setting is on: see step 4 of
   [Go back in time](#go-back-in-time).
-- **The Instance page says "The Worker is Quaso 1.0.150, but the server is Quaso 1.0.120".** Put the same version
-  on the `"image"` line as in `package.json`, and deploy again. If they are the same, wait until the running jobs
-  finish.
+- **After an update, `/healthz` shows the earlier version.** The server updates when its running jobs finish and no
+  request is open. Wait some minutes, and open the address again.
 - **Your new domain does not open.** Its certificate can take some minutes. Your computer can also remember for a
   while that the name did not exist: try another network.
 - **Pages are slow.** Look for `A database batch was slow or large` in the log, and add the line to a
