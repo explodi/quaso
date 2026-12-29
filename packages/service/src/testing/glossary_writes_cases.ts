@@ -21,6 +21,9 @@ const REQUEST = {
   note: "  Button  ",
 };
 
+/** The snapshot, the string ids, and the one page of translations they fill. */
+const READS_PER_ATTEMPT = 3;
+
 async function seed(sql: Sql): Promise<void> {
   await seedStringReads(sql);
   await sql.commit(2, [
@@ -221,7 +224,7 @@ export const GLOSSARY_WRITE_CASES: { name: string; run(sql: Sql): Promise<void> 
         },
       };
       checkEqual((await createGlossaryTermAsync(changing, MANAGER, REQUEST, 100, "test")).id, 2);
-      checkEqual(reads, 2);
+      checkEqual(reads, 2 * READS_PER_ATTEMPT);
       let duplicateReads = 0;
       const duplicate: Sql = {
         ...sql,
@@ -238,7 +241,7 @@ export const GLOSSARY_WRITE_CASES: { name: string; run(sql: Sql): Promise<void> 
           createGlossaryTermAsync(duplicate, MANAGER, { ...REQUEST, term: "Start" }, 100, "test"),
         "conflict",
       );
-      checkEqual(duplicateReads, 2);
+      checkEqual(duplicateReads, 2 * READS_PER_ATTEMPT);
     },
   },
   {
@@ -274,7 +277,7 @@ export const GLOSSARY_WRITE_CASES: { name: string; run(sql: Sql): Promise<void> 
       );
       checkEqual(
         [reads, result.note, result.caseSensitive, result.translation],
-        [2, "Concurrent note", true, "Spiele"],
+        [2 * READS_PER_ATTEMPT, "Concurrent note", true, "Spiele"],
       );
     },
   },
@@ -295,7 +298,10 @@ export const GLOSSARY_WRITE_CASES: { name: string; run(sql: Sql): Promise<void> 
         },
       };
       await rejected(() => deleteGlossaryTermAsync(changing, MANAGER, 1, "test"), "forbidden");
-      checkEqual([reads, (await listGlossaryAsync(sql, {})).terms[0].language], [2, "fr"]);
+      checkEqual(
+        [reads, (await listGlossaryAsync(sql, {})).terms[0].language],
+        [2 * READS_PER_ATTEMPT, "fr"],
+      );
     },
   },
   {
@@ -317,7 +323,7 @@ export const GLOSSARY_WRITE_CASES: { name: string; run(sql: Sql): Promise<void> 
         () => createGlossaryTermAsync(changing, MANAGER, REQUEST, 100, "test"),
         "forbidden",
       );
-      checkEqual([reads, (await listGlossaryAsync(sql, {})).terms], [2, []]);
+      checkEqual([reads, (await listGlossaryAsync(sql, {})).terms], [2 * READS_PER_ATTEMPT, []]);
     },
   },
   {
@@ -340,7 +346,10 @@ export const GLOSSARY_WRITE_CASES: { name: string; run(sql: Sql): Promise<void> 
         },
       };
       await createGlossaryTermAsync(changing, MANAGER, REQUEST, 100, "test");
-      checkEqual([reads, await counts(sql)], [2, { qa_errors: 0, qa_warnings: 1 }]);
+      checkEqual(
+        [reads, await counts(sql)],
+        [2 * READS_PER_ATTEMPT, { qa_errors: 0, qa_warnings: 1 }],
+      );
     },
   },
   {

@@ -23,7 +23,8 @@ import {
   permissionsFromRows,
   type Permissions,
 } from "./permissions.ts";
-import { recomputeQa, planQa, type QaRow } from "./translations.ts";
+import { readEveryQaRow } from "./qa_rows.ts";
+import { recomputeQa, planQa } from "./translations.ts";
 import type { Sql, Statement } from "./ports.ts";
 import { toLanguage, type LanguageRow } from "./languages.ts";
 import { settingsFromData } from "./settings.ts";
@@ -213,28 +214,25 @@ function get(ctx: Context, id: number): GlossaryTerm {
 }
 
 async function readGlossaryForChange(sql: Sql, actor: Actor) {
-  const [revision, terms, translations, settings, languages, users, ...permissionRows] =
-    await sql.read([
-      {
-        sql: "SELECT COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'revision'), 0) AS revision",
-      },
-      { sql: "SELECT * FROM glossary_terms ORDER BY id" },
-      {
-        sql: "SELECT t.string_id, t.language, t.value, t.qa_errors, t.qa_warnings, s.kind, s.source, s.max_length, s.arguments FROM translations t JOIN strings s ON s.id = t.string_id WHERE s.kind IN ('text', 'plural', 'ordinal')",
-      },
-      { sql: "SELECT data FROM settings WHERE id = 1" },
-      { sql: "SELECT tag, instructions, plural_override, created_at FROM languages" },
-      {
-        sql: "SELECT id, display_name, avatar_url FROM users WHERE id IN (SELECT created_by FROM glossary_terms UNION ALL SELECT ?)",
-        params: [actor.type === "user" ? actor.userId : null],
-      },
-      ...permissionReadStatements(actor),
-    ]);
+  const [revision, terms, settings, languages, users, ...permissionRows] = await sql.read([
+    {
+      sql: "SELECT COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key = 'revision'), 0) AS revision",
+    },
+    { sql: "SELECT * FROM glossary_terms ORDER BY id" },
+    { sql: "SELECT data FROM settings WHERE id = 1" },
+    { sql: "SELECT tag, instructions, plural_override, created_at FROM languages" },
+    {
+      sql: "SELECT id, display_name, avatar_url FROM users WHERE id IN (SELECT created_by FROM glossary_terms UNION ALL SELECT ?)",
+      params: [actor.type === "user" ? actor.userId : null],
+    },
+    ...permissionReadStatements(actor),
+  ]);
+  const moment = Number(revision[0].revision);
   return {
-    revision: Number(revision[0].revision),
+    revision: moment,
     state: {
       terms: terms as GlossaryRow[],
-      translations: translations as QaRow[],
+      translations: await readEveryQaRow(sql, moment),
       settings: (settings[0]?.data as string | undefined) ?? null,
       languages: (languages as LanguageRow[]).map(toLanguage),
       actors: new ActorDirectory({ users: users as ActorRows["users"], tokens: [] }),
