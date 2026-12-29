@@ -402,7 +402,8 @@ export const SETTINGS_WRITE_CASES: { name: string; run(sql: Sql): Promise<void> 
         OPTIONS,
         EXTRAS,
       );
-      checkEqual([reads, await qa(sql)], [2, { qa_errors: 0, qa_warnings: 0 }]);
+      // Two attempts, each the snapshot, the string ids and one page of translations.
+      checkEqual([reads, await qa(sql)], [6, { qa_errors: 0, qa_warnings: 0 }]);
     },
   },
   {
