@@ -8,8 +8,14 @@ This page is for translators and reviewers. If you run the project, see
 
 ## Join a project
 
-Open an invite link, or create an account and choose **Become a volunteer**. Select your languages, write
-a message, and choose **Send volunteer request**. An administrator reviews the request.
+If you have an invite link, open it. Otherwise, go to the project's home page.
+
+1. Choose **Join the team** and pick a language.
+2. Choose **Create an account** or **Sign in**.
+3. Check your languages, introduce yourself and choose **Send volunteer request**.
+
+An administrator reviews your request. While you wait, you can read translations and leave comments.
+Choose **How it works** on the home page for a short guide to your first line.
 
 Your role decides what you can do:
 
@@ -25,9 +31,13 @@ The **Overview** page lists the languages with their progress:
 
 ![The Overview page with the progress of each language](../site/public/screenshots/dashboard.webp)
 
-Each language shows how much is translated and how much is proofread, counted in words of the source
-text. Select a language to see its files, or choose **Open editor** to start. On the language page,
-**Translate all** opens the whole language, and **Hide completed** hides finished files.
+Search for your language by name or code. You can use its name in your own language. The percentages
+count words in the source text. The links next to each language count lines.
+
+- Choose **to proofread**, **to translate** or **outdated** to open the first line in that list.
+- Choose the language name to see its files, or the arrow to open the whole language in the editor.
+
+On a phone, choose **Strings** to see the list and **Translation** to return to the line.
 
 ## Know the states
 
@@ -124,13 +134,25 @@ proofread translation comes back too.
 
 ## Proofread translations
 
-To proofread a language, open the editor, select **To review** in the **All strings** filter, and
-choose **Approve** for each good translation. To approve several at once, select their checkboxes.
+1. On the home page, choose **to proofread** next to your language.
+2. Compare the translation with the source. Would you say it that way in the game?
+3. If it reads well, choose **Looks good**. To change it, edit the translation, keep all
+   [placeholders](#placeholders) and choose **Suggest**. A manager reviews your suggestion.
+4. The next line opens. Choose **Skip** if you need more time. The count beside your place in the list
+   tells you how many lines you have sent since you opened the list.
 
-**Unapprove** makes a blue translation green again. **Delete** removes the translation.
+![A contributor checking a line on a phone](../site/public/screenshots/proofread-mobile.webp)
 
-If you are a contributor, choose **Looks good** on a green translation. A manager sees your answer in
-the review queue.
+Managers choose **Approve** or edit the text and choose **Save**. To approve several lines at once,
+select their checkboxes. **Unapprove** makes a blue translation green again. **Delete** removes it.
+
+### Top proofreaders
+
+The home page shows the five team members who have proofread the most lines. It shows their display
+names and scores. You get one point for each line you proofread in each language. Checking the same
+line twice adds no points. A change to a translation or **Looks good** counts
+when a manager approves it.
+Writing a missing translation and importing a file do not add points.
 
 ## Review suggestions
 

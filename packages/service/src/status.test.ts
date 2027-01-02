@@ -191,6 +191,73 @@ test("getProject describes the project, its languages and facts", async () => {
   expect(info.revision).toBe(2);
 });
 
+test("approved checks and corrections credit their author, even when a manager reviews them", async () => {
+  using instance = await project();
+  const { service, sql } = instance;
+  const contributor = addUser(sql, "contributor", null, "Mira");
+  const manager = addUser(sql, "manager", null, "Robin");
+  const title = write(instance, "common.json", "title", "de", "Wanderer");
+  const hp = write(instance, "hud.json", "hp", "de", "Punkte");
+  const check = await service.suggest(contributor, {
+    id: stringId(sql, "common.json", "title"),
+    language: "de",
+    baseRevision: title.revision,
+    kind: "approval",
+  });
+  const correction = await service.suggest(contributor, {
+    id: stringId(sql, "hud.json", "hp"),
+    language: "de",
+    baseRevision: hp.revision,
+    kind: "correction",
+    value: "Lebenspunkte",
+  });
+  const firstDraft = await service.suggest(contributor, {
+    id: stringId(sql, "hud.json", "hp"),
+    language: "pl",
+    baseRevision: 0,
+    kind: "translation",
+    value: "Punkty życia",
+  });
+  expect((await service.getProject(ANONYMOUS, {})).topProofreaders).toStrictEqual([]);
+
+  await service.reviewSuggestions(manager, {
+    action: "approve",
+    ids: [check.id, correction.id, firstDraft.id],
+  });
+  expect((await service.getProject(ANONYMOUS, {})).topProofreaders).toStrictEqual([
+    { displayName: "Mira", proofread: 2 },
+  ]);
+});
+
+test("repeated edits count only once per person, string and language", async () => {
+  using instance = await project();
+  const { service, sql } = instance;
+  const manager = addUser(sql, "manager", null, "Robin");
+  const id = stringId(sql, "hud.json", "hp");
+  const de = write(instance, "hud.json", "hp", "de", "Punkte");
+  const pl = write(instance, "hud.json", "hp", "pl", "Punkty");
+  const approved = await service.approveTranslation(manager, {
+    id,
+    language: "de",
+    baseRevision: de.revision,
+  });
+  await service.saveTranslation(manager, {
+    id,
+    language: "de",
+    baseRevision: approved.translation!.revision,
+    value: "Lebenspunkte",
+  });
+  await service.saveTranslation(manager, {
+    id,
+    language: "pl",
+    baseRevision: pl.revision,
+    value: "Punkty życia",
+  });
+  expect((await service.getProject(ANONYMOUS, {})).topProofreaders).toStrictEqual([
+    { displayName: "Robin", proofread: 2 },
+  ]);
+});
+
 test("counts are kept until the next write, even one that doesn't raise the revision", async () => {
   using instance = await project();
   write(instance, "common.json", "title", "de", "Wegfahrer");

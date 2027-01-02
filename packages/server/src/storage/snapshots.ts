@@ -6,6 +6,7 @@ import * as fs from "node:fs/promises";
  */
 import type { DatabaseSync } from "node:sqlite";
 import { basename, dirname, join } from "node:path";
+import { URL } from "node:url";
 import { Worker } from "node:worker_threads";
 import { copyDatabase, type SnapshotJob, type SnapshotResult } from "./snapshot_worker.ts";
 

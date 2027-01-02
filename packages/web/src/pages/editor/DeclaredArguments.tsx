@@ -4,7 +4,8 @@
  * what each is, beside the source, and a button per argument that writes a select block on
  * it into the translation, so that the translation can agree with it.
  */
-import { Button } from "@quaso/design-system";
+import { useState } from "react";
+import { Button, Details, Summary } from "@quaso/design-system";
 import {
   type IcuField,
   parseIcu,
@@ -67,18 +68,19 @@ export function explainedArguments(
 
 /** "Can vary by": each argument's name, its cases and its description, as text. */
 export function ArgumentsNote({ declared }: { declared: StringArgument[] }) {
+  const [startOpen] = useState(() => !matchMedia("(max-width: 44rem)").matches);
   if (declared.length === 0) return null;
   return (
-    <dl className="panel-arguments">
+    <div className="panel-arguments">
       {declared.map((argument) => (
-        <div key={argument.name}>
-          <dt>
+        <Details key={argument.name} open={startOpen}>
+          <Summary>
             Can vary by <code>{argument.name}</code> ({casesOf(argument).join(", ")})
-          </dt>
-          <dd>{argument.description}</dd>
-        </div>
+          </Summary>
+          <p>{argument.description}</p>
+        </Details>
       ))}
-    </dl>
+    </div>
   );
 }
 

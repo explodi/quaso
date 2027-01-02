@@ -192,6 +192,7 @@ export const PROGRESS_CASES: { name: string; run(sql: Sql): Promise<void> }[] = 
         lastActivity: null,
       });
       checkEqual(project.referenceLanguages, []);
+      checkEqual(project.topProofreaders, []);
       checkEqual(await getStatusAsync(sql, MODEL), {
         revision: 0,
         sourceLanguage: "en",
@@ -259,6 +260,40 @@ export const PROGRESS_CASES: { name: string; run(sql: Sql): Promise<void> }[] = 
         ["ar", "de"],
       );
       checkEqual(project.languages[0].direction, "rtl");
+    },
+  },
+  {
+    name: "the five leading proofreaders have public names, with ties in name order",
+    async run(sql) {
+      await seed(sql);
+      await sql.commit(2, [
+        {
+          sql: `INSERT INTO users (display_name, role, created_at) VALUES
+            ('Ada@example.com', 'manager', 100), ('Zoe', 'manager', 100), ('June', 'manager', 100),
+            ('Ora', 'manager', 100), ('Yara', 'manager', 100), ('Lena', 'manager', 100)`,
+        },
+        {
+          sql: `INSERT INTO history (string_id, language, event, before_colour, after_colour, actor_type, actor_id, created_at)
+            SELECT 1, 'de', 'translation_approved', 'green', 'blue', 'user', id, 100 FROM users`,
+        },
+        {
+          sql: `INSERT INTO history (string_id, language, event, before_colour, after_colour, actor_type, actor_id, created_at)
+            VALUES (1, 'ar', 'translation_approved', 'green', 'blue', 'token', 6, 100),
+                   (1, 'ar', 'translation_saved', NULL, 'blue', 'user', 6, 100)`,
+        },
+        {
+          sql: `INSERT INTO suggestions (string_id, language, kind, source_hash, base_revision, status, author_type, author_id, created_at)
+            SELECT id, 'de', 'approval', source_hash, 2, 'approved', 'user', 1, 100
+            FROM strings WHERE display_key IN ('hello', 'morning')`,
+        },
+      ]);
+      checkEqual((await getProjectAsync(sql, MODEL)).topProofreaders, [
+        { displayName: "Member", proofread: 2 },
+        { displayName: "June", proofread: 1 },
+        { displayName: "Lena", proofread: 1 },
+        { displayName: "Ora", proofread: 1 },
+        { displayName: "Yara", proofread: 1 },
+      ]);
     },
   },
   {

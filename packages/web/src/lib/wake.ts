@@ -1,11 +1,7 @@
 // SPDX-License-Identifier: MIT
-/**
- * Whether the server is awake. A deployment whose server sleeps, such as Cloudflare's,
- * serves the website itself and answers `/wake` with how far along a start is, starting the
- * server when asked. Any other answer, such as the website's page from a server that is
- * always on, means awake, so the website waits only where there is something to wait for.
- */
+/** Show startup progress only when a request is slow. Checking must never start a server. */
 import type { Fetch } from "@quaso/core";
+import { queryCache } from "./data.ts";
 import { useSyncExternalStore } from "react";
 
 export type ServerState =
@@ -37,7 +33,7 @@ export function parseWake(value: unknown, receivedAt: number): ServerState {
 /** Asks `/wake` once. A failure means awake: the website's own requests then say what's wrong. */
 export async function askServer(fetcher: Fetch = fetch, now = Date.now): Promise<ServerState> {
   try {
-    const response = await fetcher("/wake", {
+    const response = await fetcher("/wake?start=false", {
       cache: "no-store",
       headers: { Accept: "application/json" },
     });
@@ -70,11 +66,17 @@ export function waitUntilAwake(
   sleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms)),
 ): Promise<void> {
   waiting ??= (async () => {
+    let wasPaused = false;
     try {
       for (;;) {
         const state = await askServer(fetcher);
         publish(state);
-        if (state.state === "awake") return;
+        if (state.state === "awake") {
+          // Requests during maintenance got a 503. Refresh visible data, never resubmit a write.
+          if (wasPaused) void queryCache.invalidate();
+          return;
+        }
+        if (state.state === "paused") wasPaused = true;
         await sleep(POLL_MS);
       }
     } finally {

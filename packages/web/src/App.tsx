@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
 /** The website: providers, the layout and the page for the address. */
-import { StrictMode, useEffect } from "react";
+import { StrictMode, Suspense, useEffect } from "react";
 import { ErrorBoundary } from "./components/ErrorBoundary.tsx";
 import { Layout } from "./components/Layout.tsx";
 import { Loading } from "@quaso/design-system";
 import { ToastProvider } from "./components/Toast.tsx";
 import { WakingUp } from "./components/WakingUp.tsx";
+import { useProject } from "./lib/hooks.ts";
 import { matchRoutes } from "./lib/match.ts";
 import { ParamsProvider, RouterProvider, useRoute } from "./lib/router.tsx";
 import { SessionProvider, useSession } from "./lib/session.tsx";
@@ -15,6 +16,8 @@ import { ROUTES } from "./routes.tsx";
 
 function Page() {
   const { pathname, navigate } = useRoute();
+  // The public project and session can load in parallel, even before setup.
+  useProject();
   const session = useSession();
   const server = useServerState();
   const needsSetup = session.accounts && session.info.setupRequired;
@@ -32,13 +35,11 @@ function Page() {
       <WakingUp server={server} compact />
       <ErrorBoundary resetKey={pathname}>
         {match ? (
-          <ParamsProvider
-            // Another language (say) is another page: its state starts afresh.
-            key={`${match.route.path} ${JSON.stringify(match.params)}`}
-            params={match.params}
-          >
-            {match.route.render(match.params)}
-          </ParamsProvider>
+          <Suspense key={pathname} fallback={<Loading label="Loading page…" />}>
+            <ParamsProvider params={match.params}>
+              {match.route.render(match.params)}
+            </ParamsProvider>
+          </Suspense>
         ) : (
           <NotFound />
         )}

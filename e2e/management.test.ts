@@ -349,6 +349,8 @@ browserTest(
     await page.select("label.settings-mobile-nav > select", "general");
     await waitFor(page, () => new URLSearchParams(location.search).get("section") === "general");
     await fill(page, "Project name", "Renamed project");
+    await fill(page, "Welcome message", "Check the names of the towns.");
+    await page.select('[data-settings-path="homePalette"] select', "sunset");
     await click(page, "Save project");
     await waitFor(
       page,
@@ -357,6 +359,9 @@ browserTest(
     expect((await server.service.getSettings(SYSTEM, {})).settings.name).toStrictEqual(
       "Renamed project",
     );
+    await page.click(".brand");
+    await waitFor(page, () => document.querySelector('.dashboard[data-palette="sunset"]') !== null);
+    expect(await text(page, ".invitation")).toContain("Check the names of the towns.");
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     expect(problems).toStrictEqual([]);
   },
@@ -1059,5 +1064,33 @@ browserTest(
       ),
     ).toBe(true);
     expect(tab.problems).toStrictEqual([]);
+  },
+);
+
+browserTest(
+  "a player picks a language on a phone and keeps it through sign-up and volunteering",
+  { prepare },
+  async ({ server, browser }) => {
+    await sources(server);
+    const { page, problems } = await openTab(browser, server, "/", (page) =>
+      page.setViewport({ width: 320, height: 740, hasTouch: true, isMobile: true }),
+    );
+    await page.tap(".join-team");
+    await page.select("dialog select", "fr");
+    await page.tap('dialog a[href^="/signup"]');
+    await waitFor(page, () => location.pathname === "/signup");
+    await fill(page, "Display name", "Luc");
+    await fill(page, "Email address", VOLUNTEER);
+    await fill(page, "Password", PASSWORD);
+    await click(page, "Create the account");
+    await waitFor(page, () => document.querySelector(".volunteer-form input:checked") !== null);
+    expect(await text(page, ".volunteer-form")).toContain("French");
+    await fill(page, "Message", "I can help with French.");
+    await page.tap(".volunteer-form button[type=submit]");
+    await waitFor(page, () => document.querySelector(".invitation [role=status]") !== null);
+    expect(await text(page, ".invitation")).toContain("Your volunteer request is pending");
+    expect(await page.$(".join-team")).toBeNull();
+    expect(await page.evaluate(() => location.search)).toBe("");
+    expect(problems).toEqual([]);
   },
 );

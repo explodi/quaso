@@ -55,6 +55,8 @@ test("settings are saved, and loaded with missing fields from the defaults", asy
   );
   const loaded = loadSettings(instance.ctx);
   expect(loaded.name).toBe("Old");
+  expect(loaded.homePalette).toBe("meadow");
+  expect(loaded.welcomeMessage).toBe("");
   expect(loaded.llm.batchSize).toBe(10);
   expect(loaded.llm.model).toBe("model-a");
   expect(loaded.sourceLanguage).toBe("en");

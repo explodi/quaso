@@ -17,8 +17,8 @@ Every request reaches the Worker first:
         ▼
 ┌──────────────────────────┐        ┌───────────────────────────┐
 │ Worker                   ├───────►│ D1: the database          │
-│  the website, its cache, │        │ R2: published files and   │
-│  published files         │        │     nightly backups       │
+│  website, community API, │        │ R2: published files and   │
+│  published files, cache  │        │     nightly backups       │
 └───────┬──────────────────┘        └─────────────▲─────────────┘
         │ everything else                         │ private
         ▼                                         │ connection
@@ -27,15 +27,18 @@ Every request reaches the Worker first:
 └──────────────────────────┘
 ```
 
-- **The Worker** serves the website and the published files itself, so they work while the server sleeps. It
-  also keeps the API's answers for visitors without an account for a short time.
-- **The container** runs the Quaso server from the same image as Docker. It keeps nothing on its own disk. It
-  sleeps after ten minutes without a request, and wakes for a request, a translation job or the nightly
-  backup.
+- **The Worker** serves the website, reads the session and shows the project's progress, leaderboard and
+  language requests. Players can browse the editor, glossary and activity while the container sleeps. The
+  Worker also serves published files directly.
+- **The container** runs the same Quaso server as Docker and keeps nothing on its own disk. Signing in,
+  sending a suggestion, saving a translation or opening the administration pages can start it. It also
+  handles setup, database upgrades, translation jobs, exports and nightly backups.
 - **D1** holds the accounts, the settings, the strings, the translations and their history.
 - **R2** holds the published files and the nightly backups.
 
-A small part of the Worker, a Durable Object, starts and stops the container.
+A small part of the Worker, a Durable Object, starts and stops the container. By default, the container sleeps
+after ten minutes without a request to it, once it finishes any work in progress. Checking `/healthz` or
+`/wake` regularly keeps waking it up. To check that players can reach the home page, use `/` instead.
 
 ## Settings in `wrangler.jsonc`
 
@@ -51,7 +54,7 @@ the Cloudflare dashboard.
 | `routes`                         | Not set        | Your own domain. With it, the `workers.dev` address is off                                                              |
 | `image`                          | A placeholder  | The server's version. It must be the version that you checked out: the deploy stops for any other value                 |
 | `instance_type`                  | `basic`        | The size of the container: a quarter of a CPU, 1 GiB of memory and 4 GB of disk                                         |
-| `vars` → `CONTAINER_SLEEP_AFTER` | `10m`          | How long the server stays awake after the last request, in `s`, `m` or `h`. A longer time costs more                    |
+| `vars` → `CONTAINER_SLEEP_AFTER` | `10m`          | How long the container stays awake after its last request, in `s`, `m` or `h`. A longer time costs more                 |
 | `vars` → `QUASO_PAUSED`          | Not set        | `true` stops the server, so that you can [go back in time](#go-back-in-time)                                            |
 | `vars` → `PUBLIC_URL`            | Not set        | The address for emails and sign-in. Set it only when people use more than one address                                   |
 | `vars` → `LOCATION_HINT`         | Not set        | A region for the part that starts the container. Only the first start reads it: see [Choose a region](#choose-a-region) |
@@ -289,7 +292,7 @@ These messages are normal, and you have nothing to do:
 - **The database** can hold up to 10 GB.
 - **Visitors without an account** can see text that is about five minutes old, because the Worker keeps answers
   for them. People who are signed in always see the newest text.
-- **A sleeping server** needs up to a minute to start. The website and the CLI wait for it.
+- **A sleeping container** can take a minute to start. The website shows progress if a request needs it.
 
 ## Fix a failed deploy
 

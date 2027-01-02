@@ -11,6 +11,7 @@ import {
   PROOFREAD_TRANSLATION_STATEMENTS,
 } from "./migrations/008_proofread_translations.ts";
 import { MIGRATION_9, CONTEXT_FILE_STATEMENTS } from "./migrations/009_context_files.ts";
+import { MIGRATION_10, PROOFREADER_STATEMENTS } from "./migrations/010_proofreaders.ts";
 import type { Statement } from "./ports.ts";
 
 /** A schema change is a new migration at the end: databases have already run the others. */
@@ -31,6 +32,7 @@ export const MIGRATIONS: readonly Migration[] = [
   MIGRATION_7,
   MIGRATION_8,
   MIGRATION_9,
+  MIGRATION_10,
 ];
 
 /** The database schema version after every migration. */
@@ -64,4 +66,5 @@ export const BATCH_MIGRATIONS: readonly BatchMigration[] = [
     statements: PROOFREAD_TRANSLATION_STATEMENTS,
   },
   { version: MIGRATION_9.version, name: MIGRATION_9.name, statements: CONTEXT_FILE_STATEMENTS },
+  { version: MIGRATION_10.version, name: MIGRATION_10.name, statements: PROOFREADER_STATEMENTS },
 ];

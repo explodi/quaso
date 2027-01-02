@@ -48,7 +48,14 @@ export interface StringList {
   retry(): void;
 }
 
-export function isToDo(row: StringSummary): boolean {
+// The API prioritizes missing and outdated strings. In a proofreading queue every
+// green translation needs a decision, even if its source is still current.
+function workIds(queue: StringsQueue, state?: StateFilter) {
+  return state === "green" ? queue.ids : queue.ids.slice(0, queue.toDo);
+}
+
+export function isToDo(row: StringSummary, state?: StateFilter): boolean {
+  if (state === "green") return row.translation?.colour === "green";
   return row.translation === null || row.translation.outdated;
 }
 
@@ -62,7 +69,7 @@ export function upcomingToDo(
   if (index === -1) return [];
   return rows
     .slice(index + 1)
-    .filter(isToDo)
+    .filter((row) => isToDo(row))
     .slice(0, count);
 }
 
@@ -72,11 +79,12 @@ export function queueCounter(
   rows: StringSummary[],
   selected: number | null,
   loaded = rows.length,
+  state?: StateFilter,
 ): string {
   const byId = new Map(rows.map((row) => [row.id, row]));
   const remaining = ids.some((id, index) => {
     const row = byId.get(id);
-    return row === undefined ? index >= loaded : isToDo(row);
+    return row === undefined ? index >= loaded : isToDo(row, state);
   });
   if (!remaining) return "Done";
   const index = selected === null ? -1 : ids.indexOf(selected);
@@ -250,7 +258,7 @@ export function useStringList(language: string | null, filters: ListFilters): St
       if (!key) return null;
       let data = queryCache.get<ListPage>(key).data;
       if (!data) return null;
-      const ids = data.queue?.ids.slice(0, data.queue.toDo);
+      const ids = data.queue && workIds(data.queue, state);
       if (ids) {
         const selected = id === null ? -1 : data.queue!.ids.indexOf(id);
         let index = delta > 0 ? selected + 1 : Math.min(selected - 1, ids.length - 1);
@@ -261,7 +269,7 @@ export function useStringList(language: string | null, filters: ListFilters): St
             data = queryCache.get<ListPage>(key).data!;
           }
           const row = data.strings.find((row) => row.id === target);
-          if (row && isToDo(row)) return target;
+          if (row && isToDo(row, state)) return target;
           index += delta;
         }
         return null;
@@ -279,12 +287,12 @@ export function useStringList(language: string | null, filters: ListFilters): St
           continue;
         }
         const row = data.strings[index];
-        if (isToDo(row)) return row.id;
+        if (isToDo(row, state)) return row.id;
         index += delta;
       }
       return null;
     },
-    [key, loadMore],
+    [key, loadMore, state],
   );
 
   const refreshStrings = useCallback(
@@ -319,7 +327,7 @@ export function useStringList(language: string | null, filters: ListFilters): St
   return {
     strings: data?.strings ?? [],
     total: data?.total ?? 0,
-    toDoIds: data?.queue?.ids.slice(0, data.queue.toDo),
+    toDoIds: data?.queue && workIds(data.queue, state),
     queueLoaded: data?.queue ? Number(data.nextCursor ?? data.queue.ids.length) : undefined,
     findToDo,
     hasMore: data?.nextCursor !== null && data?.nextCursor !== undefined,

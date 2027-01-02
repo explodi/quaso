@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MIT
 /**
- * The public Worker serves the website itself, and caches reads and forwards requests to the
- * server in the container; storage handlers are private outbound bindings.
+ * The public Worker serves the website and community reads. The container owns writes,
+ * scheduled work and the rest of the API. Storage handlers are private outbound bindings.
  */
 import { type Logger } from "@quaso/service";
 import { serveWithCache } from "./cache.ts";
+import { communityRead } from "./community.ts";
 import { serveWebsite } from "./website.ts";
-import { CONTAINER_NAME, locationHint, QuasoContainer } from "./container.ts";
+import { containerStub, QuasoContainer } from "./container.ts";
 import { createLogger } from "./log.ts";
 import { servePublishedFile } from "./files.ts";
 export { QuasoContainer };
@@ -29,7 +30,7 @@ export default {
     }
     const paused = env.QUASO_PAUSED === "true";
     const read = request.method === "GET" || request.method === "HEAD";
-    if (read && url.pathname === "/wake") return await wakeStatus(env, request.url);
+    if (read && url.pathname === "/wake") return await wakeStatus(env, url);
     if (read && !SERVER_PATHS.test(url.pathname)) return await serveWebsite(request, env);
     if (paused)
       return error(503, "unavailable", "The instance is paused. Try again soon.", {
@@ -44,7 +45,11 @@ export default {
     return serveWithCache(request, {
       cache: caches.default,
       namespace: env.CF_VERSION_METADATA?.id,
-      origin: (forward) => toContainer(forward, env, log, requestId),
+      origin: async (forward) => {
+        const trusted = forwardedRequest(forward, requestId);
+        const response = await communityRead(trusted, env, log);
+        return response ?? toContainer(trusted, env, log, requestId);
+      },
       waitUntil: (promise) => ctx.waitUntil(promise),
       requestId,
       log,
@@ -53,22 +58,15 @@ export default {
 } satisfies ExportedHandler<Env>;
 
 /**
- * Whether the server is ready, for the website's and the CLI's waking-up screens. Asking
- * starts a sleeping server, so that it boots while the website is already on screen.
+ * The CLI asks for a start. The website only watches one that a request already triggered.
  */
-async function wakeStatus(env: Env, url: string): Promise<Response> {
+async function wakeStatus(env: Env, url: URL): Promise<Response> {
   const headers = { "Cache-Control": "private, no-store" };
-  const status = await containerStub(env).startupStatus(url);
-  return Response.json(status, { headers });
-}
-
-function containerStub(env: Env) {
-  const namespace = env.QUASO_CONTAINER;
-  const hint = locationHint(env.LOCATION_HINT);
-  return namespace.get(
-    namespace.idFromName(CONTAINER_NAME),
-    hint ? { locationHint: hint } : undefined,
+  const status = await containerStub(env).startupStatus(
+    url.href,
+    url.searchParams.get("start") !== "false",
   );
+  return Response.json(status, { headers });
 }
 
 /** The request's ID, for the server and the logs: Cloudflare's `CF-Ray`, when it has one. */
@@ -78,17 +76,12 @@ function requestIdOf(request: Request): string | null {
 }
 
 /**
- * Forwards a request to the server in the container, with the client's address and the
+ * Prepares the request for either host, with the client's address and the
  * request's ID, and asks for an uncompressed answer (Cloudflare compresses what it sends
  * to browsers, and the cache keeps one form). Headers meant for `@cloudflare/containers`
  * are dropped: only the Worker chooses the container's port.
  */
-async function toContainer(
-  request: Request,
-  env: Env,
-  log: Logger,
-  requestId: string | null,
-): Promise<Response> {
+function forwardedRequest(request: Request, requestId: string | null): Request {
   const url = new URL(request.url);
   const headers = new Headers(request.headers);
   for (const name of [...headers.keys()]) {
@@ -102,6 +95,16 @@ async function toContainer(
   if (requestId) headers.set("X-Request-Id", requestId);
   else headers.delete("X-Request-Id");
   headers.delete("Accept-Encoding");
+  return new Request(request, { headers });
+}
+
+async function toContainer(
+  request: Request,
+  env: Env,
+  log: Logger,
+  requestId: string | null,
+): Promise<Response> {
+  const url = new URL(request.url);
 
   const container = containerStub(env);
   const unavailable = () =>
@@ -111,7 +114,7 @@ async function toContainer(
     });
   let response: Response;
   try {
-    response = await container.fetch(new Request(request, { headers }));
+    response = await container.fetch(request);
   } catch (cause) {
     log.error("The container didn't answer", { path: url.pathname, error: cause });
     return unavailable();

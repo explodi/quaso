@@ -14,6 +14,11 @@ import {
 import { readProjectFiles } from "../packages/server/src/dev_seed.ts";
 import english from "./fixtures/quaso_quest_english.json" with { type: "json" };
 
+export const translator = {
+  email: "alex@example.com",
+  password: crypto.randomUUID() + crypto.randomUUID(),
+};
+
 /** Answers a real translation job from `translations` (source text to English), offline. */
 export function screenshotProvider(translations: Map<string, TextValue>): TranslationProvider {
   return {
@@ -110,7 +115,7 @@ export async function seedScreenshotProject(
     return string.id;
   };
   const body = featured("welcome.body");
-  await seedPeople(service, admin, body, featured);
+  const contributor = await seedPeople(service, admin, body, featured);
   await seedGlossary(service, admin);
 
   const green = strings.strings.filter((string) => string.translation?.colour === "green");
@@ -130,6 +135,20 @@ export async function seedScreenshotProject(
   }
   await service.updateSettings(admin, { llm: { autoTranslate: true } });
 
+  const current = await service.listStrings(contributor, { language: "en", limit: 500 });
+  const approvals = [];
+  for (const key of ["chapter", "place", "world"]) {
+    const line = current.strings.find((entry) => entry.id === featured(key))!;
+    const suggestion = await service.suggest(contributor, {
+      id: line.id,
+      language: "en",
+      kind: "approval",
+      baseRevision: line.translation!.revision,
+    });
+    approvals.push(suggestion.id);
+  }
+  await service.reviewSuggestions(admin, { ids: approvals, action: "approve" });
+
   const exported = await service.exportFiles(admin, { languages: ["en"] });
   return { admin, body, thanks: featured("biscotte.thanks"), gameFiles: exported.files };
 }
@@ -142,9 +161,8 @@ async function seedPeople(
   featured: (key: string) => number,
 ) {
   const alex = await service.signUp(ANONYMOUS, {
-    email: "alex@example.com",
+    ...translator,
     displayName: "Alex",
-    password: crypto.randomUUID() + crypto.randomUUID(),
   });
   await service.signOut(SYSTEM, { sessionId: alex.sessionId });
   const contributor: Actor = { type: "user", userId: alex.user.id };
@@ -178,6 +196,7 @@ async function seedPeople(
     language: "en",
     body: "Agreed! Biscotte is the dog waiting at the picnic; keep his name in every language.",
   });
+  return contributor;
 }
 
 async function seedGlossary(service: Service, admin: Actor) {

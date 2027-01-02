@@ -52,7 +52,7 @@ export interface ConfigOptions {
 
 /** The website's build, next to the server's source. */
 export function defaultWebDir(): string {
-  return fromFileUrl(new URL("../../web/dist", import.meta.url));
+  return fromFileUrl(new URL("../../web/dist", import.meta.url).href);
 }
 
 /**

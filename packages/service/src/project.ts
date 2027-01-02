@@ -5,6 +5,7 @@
 import {
   languageName,
   type ProjectInfo,
+  type Proofreader,
   type ProjectSettings,
   type LanguageProgress,
 } from "@quaso/core";
@@ -18,6 +19,7 @@ import {
   currentCounting,
   languageProgress,
   readProgressSnapshot,
+  topProofreaders,
 } from "./status.ts";
 import type { Sql } from "./ports.ts";
 
@@ -34,7 +36,15 @@ export function getProject(ctx: Context, llmAvailable = false): ProjectInfo {
     "SELECT MAX(created_at) AS at FROM activity",
   )[0].at;
   return projectInfo(
-    { settings, counting, languages, members, lastActivity, revision: getRevision(sql) },
+    {
+      settings,
+      counting,
+      languages,
+      topProofreaders: topProofreaders(ctx),
+      members,
+      lastActivity,
+      revision: getRevision(sql),
+    },
     llmAvailable,
   );
 }
@@ -55,6 +65,7 @@ function projectInfo(
     settings: ProjectSettings;
     counting: Counting;
     languages: LanguageProgress[];
+    topProofreaders: Proofreader[];
     members: number;
     lastActivity: number | null;
     revision: number;
@@ -68,10 +79,13 @@ function projectInfo(
     description: settings.description,
     sourceLanguage: settings.sourceLanguage,
     sourceLanguageName: languageName(settings.sourceLanguage),
+    welcomeMessage: settings.welcomeMessage,
+    homePalette: settings.homePalette,
     logoUrl: settings.logoUrl,
     links: settings.links,
     syntax: settings.syntax,
     languages,
+    topProofreaders: state.topProofreaders,
     details: {
       strings: counting.files.reduce((sum, file) => sum + file.strings, 0),
       words: counting.files.reduce((sum, file) => sum + file.words, 0),

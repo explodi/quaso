@@ -259,6 +259,8 @@ function patchSettings(body: unknown) {
 function General({ data }: { data: SettingsResult }) {
   const [name, setName] = useState(data.settings.name);
   const [description, setDescription] = useState(data.settings.description);
+  const [welcomeMessage, setWelcomeMessage] = useState(data.settings.welcomeMessage);
+  const [homePalette, setHomePalette] = useState(data.settings.homePalette);
   const [logoUrl, setLogoUrl] = useState(data.settings.logoUrl ?? "");
   const [links, setLinks] = useState(data.settings.links);
   return (
@@ -267,7 +269,15 @@ function General({ data }: { data: SettingsResult }) {
         title="Project details"
         label="Save project"
         description="Introduce your project to the people translating it."
-        save={() => patchSettings({ name, description, logoUrl: logoUrl || null })}
+        save={() =>
+          patchSettings({
+            name,
+            description,
+            welcomeMessage,
+            homePalette,
+            logoUrl: logoUrl || null,
+          })
+        }
       >
         <Field
           label="Project name"
@@ -287,6 +297,28 @@ function General({ data }: { data: SettingsResult }) {
             onChange={(e) => setDescription(e.target.value)}
             rows={3}
           />
+        </Field>
+        <Field
+          label="Welcome message"
+          path="welcomeMessage"
+          hint="Invite people to translate on the home page. Leave blank for the default invitation."
+        >
+          <TextArea
+            value={welcomeMessage}
+            onChange={(e) => setWelcomeMessage(e.target.value)}
+            maxLength={180}
+            rows={2}
+          />
+        </Field>
+        <Field label="Home page colors" path="homePalette">
+          <Select
+            value={homePalette}
+            onChange={(e) => setHomePalette(e.target.value as typeof homePalette)}
+          >
+            <option value="meadow">Meadow</option>
+            <option value="sunset">Sunset</option>
+            <option value="lavender">Lavender</option>
+          </Select>
         </Field>
         <Field
           label="Logo URL"

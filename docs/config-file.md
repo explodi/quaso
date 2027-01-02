@@ -154,6 +154,8 @@ leave out stays as it is on the server.
 | `syntax`                  | How placeholders look: see the next table                                   |
 | `llm`                     | The model and its instructions: see the last table                          |
 | `logoUrl`, `links`        | The logo and the links on the website. Each link has a `label` and a `url`. |
+| `welcomeMessage`          | Home page invitation, up to 180 characters. Leave empty for the default.    |
+| `homePalette`             | Home page colors. Choose `meadow` (default), `sunset` or `lavender`.        |
 | `languageRequestsEnabled` | `true` lets people ask for languages on the website                         |
 
 The tags in `settings.languages` must also be in [`languages`](#languages). A `pluralOverride` replaces the plural forms of one language:

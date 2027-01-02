@@ -77,14 +77,14 @@ docker compose cp quaso:/data/before-v10.sqlite backup.sqlite
 ## Watch the server
 
 Point your monitoring at `/healthz`. It answers 200 when the server and its database work, and 503 when
-they do not:
+they do not. A local build returns a response like this one.
 
 ```json
 {
   "ok": true,
-  "version": "1.0.120",
+  "version": "1.0.0",
   "storage": "local",
-  "schemaVersion": 9,
+  "schemaVersion": 10,
   "revision": 3,
   "busy": false,
   "nextWakeUp": 1798011747407

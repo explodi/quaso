@@ -9,8 +9,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
   // The website is served by the Worker, so it loads while the container sleeps. The
-  // Worker runs first for every path: it routes the server's paths to the container and
-  // adds the website's security headers.
+  // Worker runs first to serve community reads, add the website's security headers and
+  // route writes and other API calls to the container.
   "build": { "command": "npm run build:web", "cwd": "../.." },
   "assets": {
     "directory": "../web/dist",

@@ -27,6 +27,8 @@ export interface AccountsOptions {
   /** For the email service, Turnstile and the OAuth providers. Tests pass a fake one. */
   fetch?: Fetch;
   now?: () => number;
+  /** Worker requests share limits within an isolate. */
+  limiter?: RateLimiter;
 }
 
 /** What a request to an account route knows beyond its input. */
@@ -71,7 +73,7 @@ export class Accounts {
       service,
       now: options.now,
     });
-    this.limiter = new RateLimiter(options.now);
+    this.limiter = options.limiter ?? new RateLimiter(options.now);
     this.humanCheck = createHumanCheck(config.turnstile, { fetch: options.fetch, log });
     this.#origins = new Set([new URL(config.publicUrl).origin, ...config.corsOrigins]);
   }

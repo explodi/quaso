@@ -312,7 +312,10 @@ class OAuthFlow {
       body,
       signal: AbortSignal.timeout(10_000),
     });
-    const data = await response.json().catch(() => null);
+    const data = (await response.json().catch(() => null)) as {
+      access_token?: unknown;
+      error?: unknown;
+    } | null;
     if (!response.ok || typeof data?.access_token !== "string") {
       throw new Error(`The token exchange failed: ${response.status} ${data?.error ?? ""}`);
     }

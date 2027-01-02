@@ -11,10 +11,18 @@ import { HumanCheck } from "./HumanCheck.tsx";
 import { LanguagePicker, TextField } from "./Management.tsx";
 import { useToast } from "./Toast.tsx";
 
-export function VolunteerDialog({ open, onClose }: { open: boolean; onClose(): void }) {
+export function VolunteerDialog({
+  open,
+  onClose,
+  initialLanguage,
+}: {
+  open: boolean;
+  onClose(): void;
+  initialLanguage?: string;
+}) {
   const session = useSession();
   const toast = useToast();
-  const [languages, setLanguages] = useState<string[]>([]);
+  const [languages, setLanguages] = useState<string[]>(initialLanguage ? [initialLanguage] : []);
   const [message, setMessage] = useState("");
   const [humanCheck, setHumanCheck] = useState("");
   const mutation = useMutation(requestVolunteer, {
@@ -27,13 +35,15 @@ export function VolunteerDialog({ open, onClose }: { open: boolean; onClose(): v
   return (
     <Dialog title="Become a volunteer" open={open} onClose={onClose}>
       <form
-        className="form"
+        className="form volunteer-form"
         onSubmit={(event) => {
           event.preventDefault();
           mutation.run({ languages, message, humanCheck: humanCheck || undefined }).catch(() => {});
         }}
       >
-        <p>Choose the languages you can help with and introduce yourself to the team.</p>
+        <p>
+          Choose your languages and introduce yourself. An administrator will review your request.
+        </p>
         {mutation.error !== undefined && <ErrorMessage error={mutation.error} />}
         <LanguagePicker
           value={languages}
@@ -52,7 +62,7 @@ export function VolunteerDialog({ open, onClose }: { open: boolean; onClose(): v
           type="submit"
           variant="primary"
           busy={mutation.pending}
-          disabled={!!session.info.humanCheck && !humanCheck}
+          disabled={languages.length === 0 || (!!session.info.humanCheck && !humanCheck)}
         >
           Send volunteer request
         </Button>

@@ -203,16 +203,25 @@ export interface LanguageProgress extends Progress {
   plural: { cardinal: PluralCategory[]; ordinal: PluralCategory[] };
 }
 
+export type Proofreader = {
+  displayName: string;
+  proofread: number;
+};
+
 export interface ProjectInfo {
   languageRequestsEnabled: boolean;
   name: string;
   description: string;
   sourceLanguage: string;
   sourceLanguageName: string;
+  welcomeMessage: string;
+  homePalette: ProjectSettings["homePalette"];
   logoUrl: string | null;
   links: { label: string; url: string }[];
   syntax: InterpolationSyntax;
   languages: LanguageProgress[];
+  /** Up to five team members, counting each string once per person and language. */
+  topProofreaders: Proofreader[];
   details: {
     strings: number;
     words: number;

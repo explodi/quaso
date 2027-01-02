@@ -107,6 +107,8 @@ export function defaultSettings(model: string): ProjectSettings {
     sourceLanguage: "en",
     // Every optional field needs a default here: loading keeps only the fields the defaults have.
     syntax: { ...DEFAULT_SYNTAX, extra: [], optional: [], icu: false },
+    welcomeMessage: "",
+    homePalette: "meadow",
     logoUrl: null,
     links: [],
     languageRequestsEnabled: false,

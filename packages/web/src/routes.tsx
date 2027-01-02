@@ -3,7 +3,7 @@
  * The website's pages, by path. Pages in the navigation are also in `NAV_ITEMS`
  * (components/Layout.tsx), with the permission they need.
  */
-import type { ReactNode } from "react";
+import { lazy, type ReactNode } from "react";
 import { Redirect, useRoute } from "./lib/router.tsx";
 import { fillPattern, href, type Params } from "./lib/match.ts";
 import { ActivityPage } from "./pages/ActivityPage.tsx";
@@ -18,15 +18,30 @@ import { GlossaryPage } from "./pages/GlossaryPage.tsx";
 import { IssuesPage } from "./pages/IssuesPage.tsx";
 import { SourcesPage } from "./pages/SourcesPage.tsx";
 import { Dashboard } from "./pages/Dashboard.tsx";
-import { EditorPage } from "./pages/editor/EditorPage.tsx";
 import { LanguagePage } from "./pages/LanguagePage.tsx";
-import { ContributionsPage, ReviewPage } from "./pages/ReviewPage.tsx";
-import { TeamPage } from "./pages/TeamPage.tsx";
-import { AccountPage } from "./pages/AccountPage.tsx";
-import { JobsPage } from "./pages/JobsPage.tsx";
-import { UsagePage } from "./pages/UsagePage.tsx";
-import { SettingsPage } from "./pages/Settings.tsx";
 import { AdminPage } from "./pages/Admin.tsx";
+
+// Visiting the invitation shouldn't download the editor or the team management tools.
+const EditorPage = lazy(async () => ({
+  default: (await import("./pages/editor/EditorPage.tsx")).EditorPage,
+}));
+const ContributionsPage = lazy(async () => ({
+  default: (await import("./pages/ReviewPage.tsx")).ContributionsPage,
+}));
+const ReviewPage = lazy(async () => ({
+  default: (await import("./pages/ReviewPage.tsx")).ReviewPage,
+}));
+const TeamPage = lazy(async () => ({ default: (await import("./pages/TeamPage.tsx")).TeamPage }));
+const AccountPage = lazy(async () => ({
+  default: (await import("./pages/AccountPage.tsx")).AccountPage,
+}));
+const JobsPage = lazy(async () => ({ default: (await import("./pages/JobsPage.tsx")).JobsPage }));
+const UsagePage = lazy(async () => ({
+  default: (await import("./pages/UsagePage.tsx")).UsagePage,
+}));
+const SettingsPage = lazy(async () => ({
+  default: (await import("./pages/Settings.tsx")).SettingsPage,
+}));
 
 export interface RouteDefinition {
   path: string;

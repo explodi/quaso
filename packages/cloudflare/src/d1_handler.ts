@@ -14,7 +14,7 @@ export const LARGE_BATCH_BYTES = 1024 * 1024;
 /** As much of a statement as a log line shows; parameters are never logged. */
 const LOGGED_SQL_LENGTH = 300;
 
-/** Only registered as an outbound handler; the public Worker never routes here. */
+/** A private storage handler, never exposed by the public router. */
 export async function handleD1(
   request: Request,
   database: D1Database,

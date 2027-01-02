@@ -77,6 +77,7 @@ function Account() {
             <legend>Profile</legend>
             <Field
               label="Display name"
+              hint="Shown publicly on your translations and the proofreading leaderboard."
               value={name}
               required
               maxLength={80}

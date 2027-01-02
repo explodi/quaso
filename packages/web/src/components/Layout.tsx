@@ -145,11 +145,11 @@ function UserMenu() {
 
 function Account() {
   const session = useSession();
-  const { location } = useRoute();
+  const { location, query } = useRoute();
   if (session.user) return <UserMenu />;
-  const next = location.pathname.startsWith("/signin")
-    ? undefined
-    : location.pathname + location.search;
+  const choosingAccount =
+    location.pathname === "/signup" || location.pathname.startsWith("/signin");
+  const next = choosingAccount ? query.next : location.pathname + location.search;
   return (
     <ButtonLink size="small" to={href("/signin", { next })}>
       Sign in
@@ -193,7 +193,7 @@ export function Layout({ children, fill }: { children: ReactNode; fill?: boolean
     "/verify-email",
     "/setup",
   ].some((path) => pathname === path || pathname.startsWith(`${path}/`));
-  const compact = fill || auth;
+  const compact = fill || auth || (pathname === "/" && !session.can("translate"));
   return (
     <div className={`app app-workspace${fill ? " app-fill" : ""}${compact ? " app-focus" : ""}`}>
       <A className="skip-link" href="#main">

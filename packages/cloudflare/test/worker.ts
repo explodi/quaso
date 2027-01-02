@@ -4,6 +4,7 @@
  * container, and a bare Durable Object for the adapters' tests.
  */
 import { DurableObject } from "cloudflare:workers";
+import { handleD1 } from "../src/d1_handler.ts";
 import { Container } from "@cloudflare/containers";
 import { CONTAINER_PORT, type StartupStatus } from "../src/container.ts";
 
@@ -38,6 +39,9 @@ export class TestObject extends DurableObject {
  */
 export class FakeContainer extends DurableObject {
   #served = 0;
+  async refreshCredentials(request: Request) {
+    return handleD1(request, (this.env as Env).DB);
+  }
   /** Ready, unless a test set another status with `setStartupStatus`. */
   async startupStatus(): Promise<StartupStatus> {
     return (await this.ctx.storage.get<StartupStatus>("startupStatus")) ?? { state: "ready" };

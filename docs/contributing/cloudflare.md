@@ -69,12 +69,22 @@ is not the version of the checked-out commit, because the Worker and the server 
 
 The Worker in `src/worker.ts` receives every request and chooses who answers:
 
-| Path                                   | Who answers                                                                                       |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `/files/…`                             | The Worker, from D1 and R2 (`src/files.ts`)                                                       |
-| `/api`, `/auth`, `/healthz`, `/schema` | The server in the container. The Worker keeps public answers for a short time (`src/cache.ts`)    |
-| `/wake`                                | The Worker: it says whether the server is ready, and starts it. The website and the CLI ask this. |
-| Every other page                       | The Worker, from the built website (`src/website.ts`)                                             |
+| Path                                               | Who answers                                                                     |
+| -------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `/files/…`                                         | The Worker, from D1 and R2 (`src/files.ts`)                                     |
+| Community reads under `/api/v1`                    | The Worker, from D1 (`src/community.ts`)                                        |
+| Other API requests, `/auth`, `/healthz`, `/schema` | The server in the container                                                     |
+| `/wake?start=false`                                | The controller reports an ongoing start or pause without starting the container |
+| `/wake`                                            | The controller starts a sleeping server for the CLI and reports progress        |
+| Every other page                                   | The Worker, from the built website (`src/website.ts`)                           |
+
+The Worker and the container share the HTTP handler, routes and service. On an empty or outdated database,
+the Worker hands the request to the container for setup or migration. The container also handles all edits
+because saving one translation can schedule a quality check or publish a new file.
+
+The Worker caches anonymous API responses briefly. Requests with cookies or API keys bypass this cache.
+A read can still renew a session or record when an API key was used. These updates pass through the controller
+so a pause for maintenance also stops updates from an older deployment.
 
 The server has no Cloudflare key. It reaches its storage through two addresses that exist only inside the container:
 `d1.quaso.internal` (`src/d1_handler.ts`) and `r2.quaso.internal` (`src/r2_handler.ts`).

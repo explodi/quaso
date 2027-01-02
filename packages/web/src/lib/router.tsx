@@ -165,6 +165,10 @@ function useRouter(): RouterValue {
 
 /** Provides the matched route's parameters to the page. */
 export function ParamsProvider({ params, children }: { params: Params; children: ReactNode }) {
+  // A lazy page can arrive after navigation focused the empty main landmark.
+  useLayoutEffect(() => {
+    if (document.activeElement?.id === "main") focusMainHeading();
+  }, []);
   return <ParamsContext.Provider value={params}>{children}</ParamsContext.Provider>;
 }
 
