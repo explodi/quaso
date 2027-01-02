@@ -134,6 +134,12 @@ async function twoFileProject(sql: Sql) {
   return service;
 }
 
+const MENU = {
+  path: "menu.json",
+  repoPath: "menu.json",
+  content: '{"open":"Open","start":"Start","quit":"Quit"}',
+};
+
 const EXTRA_CHECKS: Statement = {
   sql: "SELECT string_id, language, extra_checks FROM translations ORDER BY string_id, language",
 };
@@ -360,7 +366,7 @@ test("a database new to this version's rules is checked again at start, a langua
   try {
     await twoFileProject(opened.sql);
     await opened.sql.migrate([
-      { sql: "DELETE FROM meta WHERE key = 'checks_rules'" },
+      { sql: "DELETE FROM meta WHERE key = 'checks_full_pass'" },
       { sql: "UPDATE translations SET extra_checks = '[]'" },
     ]);
     await createAsyncService({ sql: recording, scheduler: NO_TIMER, secretKey: "test" }).start();
@@ -370,6 +376,88 @@ test("a database new to this version's rules is checked again at start, a langua
     ]);
     const [stored] = await opened.sql.read([EXTRA_CHECKS]);
     expect(warned(stored)).toStrictEqual(["1 de", "4 de", "4 fr", "5 fr"]);
+  } finally {
+    opened.close();
+  }
+});
+
+test("an upload whose check fails at its first read is checked again at the next start", async () => {
+  const opened = openAsyncSqlite(":memory:");
+  let offline = false;
+  const failing: Sql = {
+    ...opened.sql,
+    async read(statements) {
+      const startsFullPass = statements.some((statement) =>
+        statement.sql.includes("DISTINCT language"),
+      );
+      if (offline && startsFullPass) throw new Error("offline");
+      return opened.sql.read(statements);
+    },
+  };
+  try {
+    const service = await twoFileProject(failing);
+    offline = true;
+    // Without dialog › close, the French dialog › open has no duplicate left.
+    await service.upload(SYSTEM, {
+      files: [MENU, { path: "dialog.json", repoPath: "dialog.json", content: '{"open":"Open"}' }],
+    });
+    const [behind] = await opened.sql.read([EXTRA_CHECKS]);
+    expect(warned(behind)).toContain("4 fr");
+
+    await createAsyncService({ sql: opened.sql, scheduler: NO_TIMER, secretKey: "test" }).start();
+    const [repaired] = await opened.sql.read([EXTRA_CHECKS]);
+    expect(warned(repaired)).not.toContain("4 fr");
+  } finally {
+    opened.close();
+  }
+});
+
+test("a full pass that a source write overtakes is not recorded", async () => {
+  const opened = openAsyncSqlite(":memory:");
+  const FULL_PASS = { sql: "SELECT value FROM meta WHERE key = 'checks_full_pass'" };
+  let overtake = true;
+  const overtaken: Sql = {
+    ...opened.sql,
+    async read(statements) {
+      const rows = await opened.sql.read(statements);
+      if (overtake && statements.some(readsWarnings)) {
+        overtake = false;
+        await opened.sql.migrate([
+          {
+            sql: "UPDATE meta SET value = 'owed since revision 99' WHERE key = 'checks_full_pass'",
+          },
+        ]);
+      }
+      return rows;
+    },
+  };
+  try {
+    await twoFileProject(opened.sql);
+    expect(await opened.sql.read([FULL_PASS])).toStrictEqual([[{ value: "1" }]]);
+    await refreshContextualChecks(overtaken);
+    expect(await opened.sql.read([FULL_PASS])).toStrictEqual([
+      [{ value: "owed since revision 99" }],
+    ]);
+  } finally {
+    opened.close();
+  }
+});
+
+test("a renamed key's translations are checked again", async () => {
+  const opened = openAsyncSqlite(":memory:");
+  try {
+    const service = await twoFileProject(opened.sql);
+    await service.upload(SYSTEM, {
+      files: [
+        MENU,
+        { path: "dialog.json", repoPath: "dialog.json", content: '{"open":"Open","shut":"Close"}' },
+      ],
+    });
+    await service.renameKey(SYSTEM, { file: "dialog.json", from: "close", to: "shut" });
+    const renamed = await storedAndFull(opened.sql);
+    expect(renamed.stored).toStrictEqual(renamed.full);
+    // The French "ouvrir" of dialog › close now belongs to dialog › shut, the sixth string.
+    expect(warned(renamed.full)).toStrictEqual(["1 de", "4 de", "4 fr", "6 fr"]);
   } finally {
     opened.close();
   }

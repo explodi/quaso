@@ -37,7 +37,7 @@ import { DATABASE_VERSION, MIGRATIONS, BATCH_MIGRATIONS } from "./migrations.ts"
 import type { Clock, Sql, Statement, SyncSql, SqlRow, SqlValue } from "./ports.ts";
 import { permissionReadStatements, permissionsFromRows } from "./permissions.ts";
 import { SETUP_TOKEN } from "./accounts.ts";
-import { CHECKS_CHECKPOINT, CHECKS_RULES_META } from "./contextual_checks.ts";
+import { CHECKS_CHECKPOINT, FULL_PASS_META } from "./contextual_checks.ts";
 import { constantTimeEqualText } from "./passwords.ts";
 import { setupRequired } from "./users.ts";
 
@@ -72,7 +72,7 @@ const PRIVATE_META: readonly string[] = [
   "file_sweep",
   "next_alarm",
   CHECKS_CHECKPOINT,
-  CHECKS_RULES_META,
+  FULL_PASS_META,
 ];
 
 /** `meta` keys a restore never writes: the schema version is the migrations' business. */

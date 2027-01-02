@@ -64,16 +64,26 @@ export const CHECKS_CHECKPOINT = "checks_history";
 const LATEST_HISTORY: Statement = { sql: "SELECT COALESCE(MAX(id), 0) AS id FROM history" };
 
 /**
- * Raise this number when a file-wide check changes what it reports: a database that stores
- * another number, or none, has every translation checked again at its next start.
+ * Raise this number when a file-wide check changes what it reports: every translation is then
+ * checked again at the next start.
  */
 export const CHECKS_RULES = 1;
-/** The `meta` key of the rules number the stored checks were made with. */
-export const CHECKS_RULES_META = "checks_rules";
+/**
+ * The `meta` key of the last full pass: the rules number it ran with. A write that needs a full
+ * pass stores a mark of its own there, in its own commit. A pass that fails, or that a later
+ * such write overtakes, leaves the mark, and the next start repeats the pass.
+ */
+export const FULL_PASS_META = "checks_full_pass";
+const FULL_PASS: Statement = {
+  sql: "SELECT value FROM meta WHERE key = ?",
+  params: [FULL_PASS_META],
+};
 
 const SOURCE_WRITE = /(?:INSERT(?: OR \w+)? INTO|UPDATE|DELETE FROM)\s+(?:strings|files)\b/i;
 /** A file's context is for translators and the LLM: no check reads it. */
 const FILE_CONTEXT_WRITE = /UPDATE\s+files\s+SET\s+(?:generated_context|context)\b/i;
+/** A rename moves translations to another string, and its history names no language. */
+const TRANSLATION_MOVE = /UPDATE\s+translations\s+SET\s+string_id\b/i;
 const TRANSLATION_WRITE = /(?:INSERT(?: OR \w+)? INTO|UPDATE|DELETE FROM)\s+translations\b/i;
 
 /** As many warning updates as one commit carries. */
@@ -162,19 +172,22 @@ export function refreshContextualChecksSync(sql: SyncSql): void {
 }
 
 /**
- * Checks every translation again, one language at a time: after a source change or a restore,
- * and for a database that hasn't seen this version's rules. The rules number is missing until
- * the last language is done, so the next start repeats a run that failed.
+ * Checks every translation again, one language at a time: after a write that can change any
+ * group, after a restore, and at a start that finds no full pass by this version's rules.
+ * The pass is recorded only while the mark it began with is still there: a write that came
+ * during the pass needs one of its own.
  */
 export async function refreshContextualChecks(sql: Sql): Promise<void> {
-  const [latest, languages] = await sql.read([LATEST_HISTORY, LANGUAGES]);
-  await sql.migrate([{ sql: "DELETE FROM meta WHERE key = ?", params: [CHECKS_RULES_META] }]);
+  const [latest, languages, mark] = await sql.read([LATEST_HISTORY, LANGUAGES, FULL_PASS]);
   for (const row of languages)
     await checkPage(sql, { sql: LANGUAGE_SNAPSHOT, params: [row.language] });
-  await sql.migrate([
-    storedMeta(CHECKS_CHECKPOINT, String(latest[0].id)),
-    storedMeta(CHECKS_RULES_META, String(CHECKS_RULES)),
-  ]);
+  const recorded: Statement = {
+    sql: `INSERT INTO meta (key, value) SELECT ?, ?
+      WHERE COALESCE((SELECT value FROM meta WHERE key = ?), '') = ?
+      ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    params: [FULL_PASS_META, String(CHECKS_RULES), FULL_PASS_META, mark[0]?.value ?? ""],
+  };
+  await sql.migrate([storedMeta(CHECKS_CHECKPOINT, String(latest[0].id)), recorded]);
 }
 
 /** One page per changed language: its changed files and English, or all of it if much changed. */
@@ -199,8 +212,9 @@ function changedPages(changes: SqlRow[]): Statement[] {
 /**
  * Checks again only the translations that changes since the checkpoint can affect: a saved
  * translation reads its file and the peers of its English, not the whole project. Every
- * translation change writes history in the same commit, which is what makes that list whole.
- * The checkpoint moves after the last page, so a run that fails is repeated by the next one.
+ * translation change but a rename writes history with its language in the same commit, which
+ * is what makes that list whole. The checkpoint moves after the last page, so a run that fails
+ * is repeated by the next one.
  */
 export async function refreshChangedChecks(sql: Sql): Promise<void> {
   const [stored] = await sql.read([
@@ -222,34 +236,37 @@ export async function refreshChangedChecks(sql: Sql): Promise<void> {
   await sql.migrate([storedMeta(CHECKS_CHECKPOINT, String(history))]);
 }
 
-/** At start: everything for a database new to this version's rules, else what is behind. */
+/** At start: a full pass if none is recorded by this version's rules, else what is behind. */
 export async function refreshChecksAtStart(sql: Sql): Promise<void> {
-  const [rules] = await sql.read([
-    { sql: "SELECT value FROM meta WHERE key = ?", params: [CHECKS_RULES_META] },
-  ]);
-  const knowsRules = rules[0]?.value === String(CHECKS_RULES);
-  if (knowsRules) await refreshChangedChecks(sql);
+  const [mark] = await sql.read([FULL_PASS]);
+  const whole = mark[0]?.value === String(CHECKS_RULES);
+  if (whole) await refreshChangedChecks(sql);
   else await refreshContextualChecks(sql);
 }
 
+/** Whether a write can change any group of any language, so that only a full pass is right. */
+function needsFullPass(statement: Statement): boolean {
+  const writesSource = SOURCE_WRITE.test(statement.sql) && !FILE_CONTEXT_WRITE.test(statement.sql);
+  return writesSource || TRANSLATION_MOVE.test(statement.sql);
+}
+
 /**
- * Source writes check every translation again; translation writes only what they can affect.
- * The write is committed by then, so a check that fails is logged and never fails the write.
+ * Source writes and renames check every translation again; other translation writes only what
+ * they can affect. The write is committed by then, so a check that fails is logged and never
+ * fails the write.
  */
 export function withContextualChecks(sql: Sql, logger: Logger = silentLogger): Sql {
   return {
     ...sql,
     async commit(revision, statements) {
-      const next = await sql.commit(revision, statements);
-      const writesSource = statements.some(
-        (statement) => SOURCE_WRITE.test(statement.sql) && !FILE_CONTEXT_WRITE.test(statement.sql),
-      );
-      const writesTranslations = statements.some((statement) =>
-        TRANSLATION_WRITE.test(statement.sql),
-      );
+      const fullPass = statements.some(needsFullPass);
+      const changes = statements.some((statement) => TRANSLATION_WRITE.test(statement.sql));
+      // The mark is the revision this commit makes, so no other commit writes the same one.
+      const owed = storedMeta(FULL_PASS_META, `owed since revision ${revision + 1}`);
+      const next = await sql.commit(revision, fullPass ? [...statements, owed] : statements);
       try {
-        if (writesSource) await refreshContextualChecks(sql);
-        else if (writesTranslations) await refreshChangedChecks(sql);
+        if (fullPass) await refreshContextualChecks(sql);
+        else if (changes) await refreshChangedChecks(sql);
       } catch (error) {
         logger.error("Couldn't refresh the file-wide warnings after a write", { error });
       }

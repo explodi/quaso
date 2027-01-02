@@ -10311,12 +10311,12 @@
           "value": "136"
         },
         {
-          "key": "revision",
-          "value": "8"
+          "key": "checks_full_pass",
+          "value": "1"
         },
         {
-          "key": "checks_rules",
-          "value": "1"
+          "key": "revision",
+          "value": "8"
         }
       ],
       "proofread_translations": [],
