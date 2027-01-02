@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { Fetch } from "@quaso/core";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
+import { queryCache } from "./data.ts";
 import {
   askServer,
   AWAKE,
@@ -42,6 +43,15 @@ test("parseWake takes a ready server, and anything else, as awake", () => {
   expect(parseWake(null, NOW)).toStrictEqual(AWAKE);
 });
 
+test("reading startup progress leaves a sleeping server alone", async () => {
+  const requests: string[] = [];
+  await askServer(async (url) => {
+    requests.push(String(url));
+    return Response.json({ state: "ready" });
+  });
+  expect(requests).toEqual(["/wake?start=false"]);
+});
+
 test("askServer takes a server without /wake as awake", async () => {
   const page = new Response("<!doctype html>", { headers: { "Content-Type": "text/html" } });
   expect(await askServer(answering(page).fetcher)).toStrictEqual(AWAKE);
@@ -73,4 +83,17 @@ test("waitUntilAwake shares one wait between callers", async () => {
   const sleep = () => Promise.resolve();
   await Promise.all([waitUntilAwake(wake.fetcher, sleep), waitUntilAwake(wake.fetcher, sleep)]);
   expect(wake.asked.count).toBe(2);
+});
+
+test("visible queries recover when the server restarts after maintenance", async () => {
+  resetServerStateForTests();
+  const invalidate = vi.spyOn(queryCache, "invalidate");
+  const wake = answering(
+    Response.json({ state: "paused" }),
+    starting(1000),
+    Response.json({ state: "ready" }),
+  );
+  await waitUntilAwake(wake.fetcher, () => Promise.resolve());
+  expect(invalidate).toHaveBeenCalledTimes(1);
+  invalidate.mockRestore();
 });

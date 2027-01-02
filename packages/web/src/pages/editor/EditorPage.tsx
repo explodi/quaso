@@ -7,6 +7,7 @@ import {
   EmptyState,
   ArrowLeftIcon,
   ChevronRightIcon,
+  CheckIcon,
   CloseIcon,
   FileIcon,
   KeyboardIcon,
@@ -82,10 +83,13 @@ export function EditorPage() {
   const canonical = language !== undefined && language.tag === params.lang;
   useRememberLanguage(tag);
   const name = language?.name ?? languageLabel(params.lang);
-  useDocumentTitle(`Translate into ${name}`);
 
   const file = query.file || undefined;
   const state = parseState(query.state);
+  const reviewing = state === "green" || state === "outdated";
+  const workQueue = reviewing || state === "untranslated";
+  const title = reviewing ? `Proofread ${name}` : `Translate into ${name}`;
+  useDocumentTitle(title);
   const q = query.q || undefined;
   const order = query.order === "file" ? "file" : "queue";
   const id = /^\d+$/.test(query.id ?? "") ? Number(query.id) : null;
@@ -96,6 +100,7 @@ export function EditorPage() {
     { refreshInterval: 30_000 },
   );
   const list = useStringList(tag, { file, state, q, order });
+  // Bulk actions may only act on the strings shown by the current filters.
   const selectionScope = JSON.stringify([tag, file, state, q, order]);
   const [selectionState, setSelectionState] = useState<{ scope: string; ids: Set<number> } | null>(
     null,
@@ -103,17 +108,24 @@ export function EditorPage() {
   const selection =
     selectionState?.scope === selectionScope ? selectionState.ids : new Set<number>();
   const setSelection = (ids: Set<number>) => setSelectionState({ scope: selectionScope, ids });
+  // Count successful decisions once per string, independently of queue position or skipped items.
+  const scope = JSON.stringify([session.user?.id, selectionScope]);
+  const [contributions, setContributions] = useState({ scope, ids: new Set<number>() });
+  const contributed = scope === contributions.scope ? contributions.ids.size : 0;
+  const recordContribution = (id: number) => {
+    setContributions((previous) => {
+      const ids = new Set(previous.scope === scope ? previous.ids : []);
+      return { scope, ids: ids.add(id) };
+    });
+  };
   const [tab, setTab] = useState<SideTab>("history");
   const [help, setHelp] = useState(false);
   const [filesOpen, setFilesOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<"strings" | "translation">(
-    id === null ? "strings" : "translation",
+    id === null && !workQueue ? "strings" : "translation",
   );
   const [focusPanel, setFocusPanel] = useState(false);
   const panel = useRef<PanelHandle>(null);
-
-  // The selection belongs to what the list shows: another file, filter or search clears it,
-  // so bulk actions never act on strings that aren't listed.
 
   // Closing or reloading the page while saves run would lose them: the browser asks first.
   useEffect(() => {
@@ -122,6 +134,28 @@ export function EditorPage() {
     };
     addEventListener("beforeunload", onBeforeUnload);
     return () => removeEventListener("beforeunload", onBeforeUnload);
+  }, []);
+
+  // The phone keyboard can cover the bottom of the pane without resizing its layout.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const revealInput = () => {
+      const field = document.activeElement;
+      if (!field?.matches("[data-translation-input]") || viewport.scale !== 1) return;
+      const pane = field.closest(".pane-panel");
+      if (!pane) return;
+      const input = field.getBoundingClientRect();
+      const bottom = viewport.offsetTop + viewport.height;
+      if (input.bottom <= bottom) return;
+      // Include the action when it fits, leaving longer documents to native caret scrolling.
+      const actions = pane.querySelector(".panel-actions")?.getBoundingClientRect();
+      const roomAbove = input.top - pane.getBoundingClientRect().top;
+      const offset = Math.min((actions?.bottom ?? input.bottom) - bottom, roomAbove);
+      if (offset > 0) pane.scrollBy(0, offset);
+    };
+    viewport.addEventListener("resize", revealInput);
+    return () => viewport.removeEventListener("resize", revealInput);
   }, []);
 
   // Another string starts at the top of the panel.
@@ -199,14 +233,16 @@ export function EditorPage() {
     else toast.show(delta > 0 ? "That was the last string." : "This is the first string.", "info");
   };
 
-  const goToDo = async (delta: 1 | -1, focus: boolean) => {
+  const goToDo = async (delta: 1 | -1, focus: boolean, afterSave = false) => {
     let target = await list.findToDo(id, delta);
     // A string being saved is done, though its row doesn't say so until the save ends.
     while (target !== null && saveState(`${tag}:${target}`) === "saving") {
       target = await list.findToDo(target, delta);
     }
     if (target !== null) open(target, focus);
-    else toast.show(delta > 0 ? "No more strings to do." : "No earlier strings to do.", "info");
+    else if (!afterSave) {
+      toast.show(delta > 0 ? "No more strings to do." : "No earlier strings to do.", "info");
+    }
   };
 
   const onChanged = async (ids: number[]) => {
@@ -322,6 +358,8 @@ export function EditorPage() {
   const fileProgress = file ? files.data?.files.find((f) => f.path === file) : undefined;
   const summary = list.strings.find((s) => s.id === id);
   const upcoming = upcomingToDo(list.strings, id, LOOKAHEAD);
+  const lastInList =
+    selectedIndex >= 0 && !list.hasMore && selectedIndex === list.strings.length - 1;
 
   if (project.data && !language) {
     return (
@@ -354,11 +392,12 @@ export function EditorPage() {
           <Link
             to={fillPattern("/languages/:lang", { lang: tag ?? params.lang })}
             className="editor-back"
+            aria-label="Language overview"
           >
-            <ArrowLeftIcon /> Language overview
+            <ArrowLeftIcon /> <span>Language overview</span>
           </Link>
           <H1 ui className="editor-title">
-            Translate into {name}
+            {title}
             {language && <span className="heading-tag">{language.tag}</span>}
           </H1>
         </div>
@@ -369,7 +408,9 @@ export function EditorPage() {
           </div>
         )}
         <div className="editor-bar-end">
-          <AutoTranslateButton language={tag ?? undefined} file={file} />
+          {project.data?.llmAvailable && (
+            <AutoTranslateButton language={tag ?? undefined} file={file} />
+          )}
           <Button
             size="small"
             variant="ghost"
@@ -510,7 +551,13 @@ export function EditorPage() {
                 queue={
                   list.toDoIds
                     ? {
-                        counter: queueCounter(list.toDoIds, list.strings, id, list.queueLoaded),
+                        counter: queueCounter(
+                          list.toDoIds,
+                          list.strings,
+                          id,
+                          list.queueLoaded,
+                          state,
+                        ),
                         previous: () => goToDo(-1, false),
                         next: () => goToDo(1, false),
                       }
@@ -527,10 +574,7 @@ export function EditorPage() {
                   setFocusPanel(narrow);
                   if (narrow) {
                     requestAnimationFrame(() => {
-                      panel.current?.focusInput();
-                      if (!document.activeElement?.closest(".pane-panel")) {
-                        document.getElementById("panel-heading")?.focus();
-                      }
+                      document.getElementById("panel-heading")?.focus({ preventScroll: true });
                     });
                   }
                 }}
@@ -563,18 +607,24 @@ export function EditorPage() {
                 >
                   Previous
                 </Button>
-                <span className="muted small">
+                <div className="editor-position muted small">
                   {selectedIndex >= 0
                     ? `${formatNumber(selectedIndex + 1)} of ${formatNumber(list.total)}`
                     : "Selected string"}
-                </span>
+                  <span className="contribution-count" role="status">
+                    {workQueue && contributed > 0 && (
+                      <>
+                        <CheckIcon /> {formatNumber(contributed)}{" "}
+                        {canApprove ? "proofread" : "sent"}
+                        <span className="sr-only"> in this list</span>
+                      </>
+                    )}
+                  </span>
+                </div>
                 <Button
                   size="small"
                   variant="ghost"
-                  disabled={
-                    list.strings.length === 0 ||
-                    (!list.hasMore && selectedIndex === list.strings.length - 1)
-                  }
+                  disabled={list.strings.length === 0 || lastInList}
                   title="Alt+↓"
                   onClick={() => go(1, true)}
                 >
@@ -583,8 +633,12 @@ export function EditorPage() {
               </div>
               <div className="translation-workspace">
                 {id === null ? (
-                  list.strings.length === 0 && !list.loading ? (
-                    <EmptyState title="No string selected" />
+                  list.error !== undefined ? (
+                    <ErrorMessage error={list.error} onRetry={list.retry} />
+                  ) : list.strings.length === 0 && !list.loading ? (
+                    <EmptyState title="No matching strings">
+                      <Link to="/">Choose another language</Link>
+                    </EmptyState>
                   ) : (
                     <Loading />
                   )
@@ -597,7 +651,10 @@ export function EditorPage() {
                       project={project.data}
                       summary={summary}
                       upcoming={upcoming}
-                      onNext={() => handlers.current.goToDo(1, true)}
+                      onContributed={workQueue ? recordContribution : undefined}
+                      reviewing={reviewing}
+                      lastInQueue={workQueue && lastInList}
+                      onNext={(afterSave) => handlers.current.goToDo(1, true, afterSave)}
                       onChanged={onChanged}
                       onJobStarted={() => setFast(true)}
                       autoFocus={focusPanel}

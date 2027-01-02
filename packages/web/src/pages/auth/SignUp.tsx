@@ -106,7 +106,7 @@ export function SignUp() {
           maxLength={80}
           value={displayName}
           onChange={(event) => setDisplayName(event.target.value)}
-          hint="Shown next to your translations."
+          hint="Shown publicly on your translations and the proofreading leaderboard."
         />
         <Field
           label="Email address"

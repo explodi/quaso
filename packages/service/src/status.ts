@@ -13,6 +13,7 @@ import type {
   LanguageProgress,
   Progress,
   StatusResult,
+  Proofreader,
   ProjectSettings,
 } from "@quaso/core";
 import { canonicalLanguageTag } from "@quaso/core";
@@ -82,6 +83,23 @@ function pendingCounts(scope = ""): string {
     FROM suggestions t JOIN strings s ON s.id = t.string_id JOIN files f ON f.id = s.file_id
     WHERE t.status = 'pending' AND ${COUNTED}${scope} GROUP BY t.language, s.file_id`;
 }
+
+// UNION credits a person once per string and language, even across both ways to proofread.
+// The predicates match the partial indexes in migration 10.
+const TOP_PROOFREADERS = `WITH reviews AS (
+  SELECT actor_id AS user_id, string_id, language FROM history
+    WHERE actor_type = 'user' AND event IN ('translation_approved', 'translation_saved')
+      AND before_colour IS NOT NULL AND after_colour = 'blue'
+  UNION
+  SELECT author_id, string_id, language FROM suggestions
+    WHERE author_type = 'user' AND status = 'approved' AND kind IN ('approval', 'correction')
+), totals AS (
+  SELECT user_id, COUNT(*) AS proofread FROM reviews GROUP BY user_id
+)
+SELECT u.display_name AS displayName, t.proofread
+FROM totals t JOIN users u ON u.id = t.user_id
+WHERE u.deleted_at IS NULL AND u.role <> 'none' AND instr(u.display_name, '@') = 0
+ORDER BY t.proofread DESC, u.display_name COLLATE NOCASE, u.id LIMIT 5`;
 
 /** Narrows either count to one language: both name the rows they count `t`. */
 const ONE_LANGUAGE = " AND t.language = ?";
@@ -189,6 +207,7 @@ interface CountCache {
   key: string;
   counting: Counting;
   languages: Map<string, LanguageCounts>;
+  topProofreaders?: Proofreader[];
 }
 
 const caches = new WeakMap<SyncSql, CountCache>();
@@ -208,6 +227,12 @@ function countCache(ctx: Context): CountCache {
 /** The active files and their translatable, active strings, as the counts see them. */
 export function currentCounting(ctx: Context): Counting {
   return countCache(ctx).counting;
+}
+
+export function topProofreaders(ctx: Context): Proofreader[] {
+  const cache = countCache(ctx);
+  cache.topProofreaders ??= ctx.sql.query<Proofreader>(TOP_PROOFREADERS);
+  return cache.topProofreaders.map((entry) => ({ ...entry }));
 }
 
 /** A language's counts in all and per file, from the database's counts of that language. */
@@ -298,6 +323,7 @@ export interface ProgressSnapshot {
   settings: ProjectSettings;
   counting: Counting;
   languages: (LanguageProgress & { files: FileProgress[] })[];
+  topProofreaders: Proofreader[];
   members: number;
   lastActivity: number | null;
 }
@@ -339,6 +365,7 @@ async function readProgress(sql: Sql, model: string, language?: string): Promise
       sql: `SELECT (SELECT COUNT(*) FROM users WHERE role <> 'none' AND deleted_at IS NULL) AS members,
       (SELECT MAX(created_at) FROM activity) AS last_activity`,
     },
+    ...(canonical === undefined ? [{ sql: TOP_PROOFREADERS }] : []),
   ]);
   const languages = (rows[2] as LanguageRow[]).map(toLanguage);
   const selected =
@@ -362,6 +389,7 @@ async function readProgress(sql: Sql, model: string, language?: string): Promise
     }),
     members: Number(rows[7][0].members),
     lastActivity: rows[7][0].last_activity as number | null,
+    topProofreaders: (rows[8] ?? []) as Proofreader[],
   };
 }
 

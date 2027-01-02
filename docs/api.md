@@ -82,6 +82,17 @@ finish with failed strings. Read the fields in the answer.
 
 ## Read progress
 
+Anyone can call `GET /api/v1/project` to see progress by language. For each language, `untranslated`
+counts strings that need a translation and `green` counts those ready to proofread. The response also
+includes `topProofreaders`, a list of up to five current team members, each with a `displayName` and a
+`proofread` count. An empty list means no one qualifies yet.
+
+When a manager accepts **Looks good** or a change to a translation, the person who sent it gets the
+point. A direct approval or edit of an existing translation counts for the person who made it. Each
+person gets credit once per string and language over the life of the project. The list shows the
+highest counts first, breaking ties by display name. Quaso skips names containing `@` to keep email
+addresses off the list.
+
 `GET /api/v1/status` returns the counts of every language and file. Add `?language=de` for one language:
 
 ```json

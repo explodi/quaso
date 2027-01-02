@@ -156,6 +156,16 @@ test("cache: lookups during a load share it", async () => {
   expect([answers, loads]).toStrictEqual([["value", "value", "value"], 1]);
 });
 
+test("cache: request-scoped I/O shares only finished values", async () => {
+  const cache = new MemoryCache({ budgetBytes: BUDGET, defaultTtlMs: 60_000, sharePending: false });
+  let finish = (_value: string) => {};
+  const first = cache.remember(["a"], () => new Promise<string>((resolve) => (finish = resolve)));
+  expect(await cache.remember(["a"], async () => "second")).toBe("second");
+  finish("first");
+  expect(await first).toBe("first");
+  expect(await cache.remember(["a"], async () => "third")).toBe("second");
+});
+
 test("cache: a load that lands after its key was deleted isn't stored", async () => {
   const cache = cacheAt({ now: 0 });
   let finish = (_value: string) => {};

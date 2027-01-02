@@ -4,7 +4,7 @@
  * the server is ready: neither waits for the container.
  */
 import { createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import worker from "../src/worker.ts";
 import { env } from "./env.ts";
 
@@ -75,6 +75,18 @@ it("says the server is ready", async () => {
   const wake = await call("/wake");
   expect(JSON.parse(wake.text)).toEqual({ state: "ready" });
   expect(wake.headers.get("Cache-Control")).toBe("private, no-store");
+});
+
+it("lets the website check startup without asking the controller to wake", async () => {
+  const startupStatus = vi.fn(async () => ({ state: "ready" }));
+  const bindings = {
+    ...env,
+    QUASO_CONTAINER: { idFromName: () => "main", get: () => ({ startupStatus }) },
+  } as unknown as Env;
+  await call("/wake?start=false", bindings);
+  expect(startupStatus).toHaveBeenCalledWith("https://quaso.test/wake?start=false", false);
+  await call("/wake", bindings);
+  expect(startupStatus).toHaveBeenCalledWith("https://quaso.test/wake", true);
 });
 
 it("says how far along a start is", async () => {

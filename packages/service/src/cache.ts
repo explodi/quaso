@@ -29,6 +29,8 @@ export interface CacheOptions {
   budgetBytes: number;
   /** How long a value lives when it's stored without a time to live. */
   defaultTtlMs: number;
+  /** Hosts whose I/O belongs to one request may share only completed values. */
+  sharePending?: boolean;
   clock?: () => number;
 }
 
@@ -61,11 +63,13 @@ export class MemoryCache {
   #budgetBytes: number;
   #defaultTtlMs: number;
   #clock: () => number;
+  #sharePending: boolean;
   #stats = { hits: 0, misses: 0, evictions: 0, tooLarge: 0 };
 
   constructor(options: CacheOptions) {
     if (!(options.budgetBytes > 0)) throw new RangeError("A cache's budget must be positive.");
     if (!(options.defaultTtlMs > 0)) throw new RangeError("A time to live must be positive.");
+    this.#sharePending = options.sharePending ?? true;
     this.#budgetBytes = options.budgetBytes;
     this.#defaultTtlMs = options.defaultTtlMs;
     this.#clock = options.clock ?? (() => performance.now());
@@ -130,15 +134,15 @@ export class MemoryCache {
   }
 
   /**
-   * The cached value, or `load`'s, stored for the time to live. Lookups of a key while it loads
-   * share that one load.
+   * The cached value, or `load`'s, stored for the time to live. By default, lookups of a key
+   * while it loads share that one load.
    */
   remember<T>(key: CacheKey, load: () => Promise<T>, options: { ttlMs?: number } = {}): Promise<T> {
     const cached = this.get<T>(key);
     if (cached !== undefined) return Promise.resolve(cached);
     const name = encode(key);
     const running = this.#loading.get(name);
-    if (running !== undefined) return running as Promise<T>;
+    if (this.#sharePending && running !== undefined) return running as Promise<T>;
     const loading: Promise<T> = load().then(
       (value) => {
         // Deleted or cleared while loading: the value may predate that, so it isn't stored.

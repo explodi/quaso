@@ -55,6 +55,7 @@ import { ErrorMessage } from "../../components/ErrorMessage.tsx";
 import { SourceText } from "../../components/SourceText.tsx";
 import { StateBadge } from "../../components/StateBadge.tsx";
 import { useToast } from "../../components/Toast.tsx";
+import { VolunteerDialog } from "../../components/VolunteerDialog.tsx";
 import { JobProgress } from "../../components/JobProgress.tsx";
 import {
   ArgumentsNote,
@@ -122,7 +123,6 @@ export interface PanelHandle {
   insertChip(index: number): boolean;
   /** Puts the LLM's suggestion in the focused input; whether there was one to put. */
   takeLlmSuggestion(): boolean;
-  focusInput(): void;
 }
 
 /** What ran into someone else's change: a save, or one of the actions on the translation. */
@@ -143,12 +143,15 @@ export interface TranslationPanelProps {
   summary?: StringSummary;
   /** The strings to do after this one: LLM suggestions are fetched for them ahead of time. */
   upcoming?: StringSummary[];
-  onNext(): void;
+  reviewing: boolean;
+  lastInQueue: boolean;
+  onNext(afterSave?: boolean): void;
+  onContributed?(id: number): void;
   /** After a change: refresh these strings wherever they are shown. */
   onChanged(ids: number[]): Promise<void>;
   /** After starting an LLM job: poll faster for a while. */
   onJobStarted(): void;
-  /** Focus the first input once the string is shown. */
+  /** Focus the translation, keeping the on-screen keyboard closed on phones. */
   autoFocus?: boolean;
 }
 
@@ -177,18 +180,16 @@ export function TranslationPanel(props: TranslationPanelProps) {
       checks: [],
       arguments: [],
     });
-  if (!data) {
-    if (detail.error !== undefined) {
-      return (
-        <ErrorMessage
-          error={detail.error}
-          title="This string couldn't be loaded"
-          onRetry={() => detail.refresh()}
-        />
-      );
-    }
-    return <Loading label="Loading the string…" />;
+  if (!detail.data && detail.error !== undefined) {
+    return (
+      <ErrorMessage
+        error={detail.error}
+        title="This string couldn't be loaded"
+        onRetry={() => detail.refresh()}
+      />
+    );
   }
+  if (!data) return <Loading label="Loading the string…" />;
   return (
     <Editor
       key={`${id}:${language.tag}`}
@@ -351,6 +352,20 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
   const canTranslate = session.can("translate", tag);
   const writable = canEdit || canSuggest;
   const colour = current?.colour ?? "red";
+  // A second suggestion supersedes the first, even if it is only a "looks good".
+  const pending =
+    canSuggest &&
+    detail.suggestions.find(
+      (suggestion) =>
+        suggestion.author.type === "user" &&
+        suggestion.author.id === session.user?.id &&
+        suggestion.status === "pending",
+    );
+  const canConfirm = canEdit
+    ? colour === "green" || current?.outdated
+    : colour === "green" && !pending && props.loaded;
+  const showConfirm = canConfirm && !dirty;
+  const showSave = dirty || (!current && !pending);
 
   const [suggestionsOn, setSuggestionsOn] = useLlmSuggestionsPreference();
   const canAskLlm = canEdit && project.llmAvailable;
@@ -368,12 +383,8 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
   );
 
   useEffect(() => {
-    if (props.autoFocus) {
-      const target = writable
-        ? inputs.current.get(forms[0])
-        : document.getElementById("panel-heading");
-      target?.focus();
-    }
+    if (!props.autoFocus) return;
+    focusFallback()?.focus();
     // Only when the string is first shown.
   }, []);
 
@@ -475,8 +486,12 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
    * disabled: then focus goes to the first input, or the panel's heading, rather than
    * dropping to the page's body (WCAG 2.4.3).
    */
-  const focusFallback = (): HTMLElement | null =>
-    inputs.current.get(forms[0]) ?? document.getElementById("panel-heading");
+  function focusFallback(): HTMLElement | null {
+    // Let phone readers compare both texts before opening the on-screen keyboard.
+    const heading = document.getElementById("panel-heading");
+    if (window.matchMedia("(max-width: 44rem)").matches) return heading;
+    return inputs.current.get(forms[0]) ?? heading;
+  }
   const keepFocus = (hadFocus: boolean) => {
     if (!hadFocus) return;
     requestAnimationFrame(() => {
@@ -504,10 +519,11 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
 
   const after = async (message: string, next: boolean) => {
     keepUnsavedEdit(draftKey, null);
-    toast.show(message);
+    if (next && props.onContributed) props.onContributed(detail.id);
+    else toast.show(message);
     // The next string opens while the refresh runs, so a save waits for one round trip only.
     const refreshed = props.onChanged([detail.id]);
-    if (next) props.onNext();
+    if (next && root.current) props.onNext(true);
     await refreshed;
   };
 
@@ -573,15 +589,20 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
         ]);
       },
     ).then(
-      () =>
+      () => {
+        if (props.onContributed) return props.onContributed(detail.id);
         toast.show(
           canEdit
             ? `Saved ${name}: proofread (blue) now.`
             : `Suggestion for ${name} sent. A manager will review it.`,
-        ),
-      () => toast.show(`${name} wasn't saved. Open it to try again.`, "error"),
+        );
+      },
+      () =>
+        toast.show(`${name} wasn't saved.`, "error", {
+          link: { to: location.pathname + location.search, label: "Try again" },
+        }),
     );
-    props.onNext();
+    props.onNext(true);
   };
 
   const saveAndNext = () => {
@@ -598,7 +619,7 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
     approve: {
       retry: "Approve their version",
       run: (revision) => approveTranslation(detail.id, tag, { baseRevision: revision }),
-      done: "Approved: proofread (blue) now.",
+      done: "Approved. Thanks for proofreading!",
     },
     unapprove: {
       retry: "Unapprove their version",
@@ -613,7 +634,7 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
     approval: {
       retry: "Their version looks good",
       run: (revision) => suggest(detail.id, tag, { kind: "approval", baseRevision: revision }),
-      done: "Thanks! Your “looks good” waits for a manager's review.",
+      done: "Thanks! A manager will review your suggestion.",
     },
   };
 
@@ -624,7 +645,8 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
     try {
       await operations[operation].run(revision);
       setConflict(undefined);
-      await after(operations[operation].done, false);
+      const confirmed = operation === "approval" || operation === "approve";
+      await after(operations[operation].done, confirmed && props.reviewing);
     } catch (error) {
       if (isApiError(error, "conflict")) setConflict(await conflictFrom(operation, error));
       else setActionError(error);
@@ -674,7 +696,6 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
       return chip !== undefined && writable && insert(chip.insert);
     },
     takeLlmSuggestion: () => takeLlmSuggestion(lastFocused.current ?? forms[0]),
-    focusInput: () => inputs.current.get(lastFocused.current ?? forms[0])?.focus(),
   }));
 
   const checksFor = (form: FormKey) =>
@@ -691,6 +712,42 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
       .map((check) => check.value),
   );
   const chipMissing = (chip: (typeof masking.chips)[number]) => missing.has(chip.key);
+
+  const tools = (
+    <div className="panel-assist" role="group" aria-label="Translation tools">
+      <Button
+        size="small"
+        variant="ghost"
+        icon={<CopyIcon />}
+        onClick={copySource}
+        title="Ctrl+Shift+C"
+      >
+        Copy the {project.sourceLanguageName} into the field
+      </Button>
+      {canTranslate && project.llmAvailable && !(colour === "blue" && !current?.outdated) && (
+        <Button
+          size="small"
+          variant="ghost"
+          icon={<SparklesIcon />}
+          busy={busy === "llm"}
+          disabled={busy !== null}
+          onClick={translateWithLlm}
+        >
+          Translate with the LLM
+        </Button>
+      )}
+      <VaryByButtons declared={detail.arguments} onVary={varyBy} />
+      {canAskLlm && toDo && (
+        <Label className="llm-switch">
+          <Switch
+            checked={suggestionsOn}
+            onChange={(event) => setSuggestionsOn(event.target.checked)}
+          />{" "}
+          LLM suggestions
+        </Label>
+      )}
+    </div>
+  );
 
   return (
     <div className="panel" ref={root}>
@@ -807,12 +864,6 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
       {detail.meaningJobId && session.can("translate", tag) && (
         <QualityJobProgress id={detail.meaningJobId} onDone={() => props.onChanged([detail.id])} />
       )}
-      <QualityCheckButton
-        language={tag}
-        file={detail.file}
-        strings={[detail.id]}
-        onChecked={() => props.onChanged([detail.id])}
-      />
       {jobId !== null && (
         <JobProgress
           id={jobId}
@@ -826,7 +877,7 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
         <section className="panel-edit" aria-labelledby="edit-heading">
           <div className="panel-section-head">
             <H3 ui id="edit-heading" className="panel-label">
-              {canEdit ? "Translation" : "Your suggestion"} ({language.name})
+              {canEdit || (current && !dirty) ? "Translation" : "Your suggestion"} ({language.name})
             </H3>
             {dirty && (
               <span className="panel-draft-state" role="status">
@@ -834,40 +885,7 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
               </span>
             )}
           </div>
-          <div className="panel-assist" role="group" aria-label="Translation tools">
-            <Button
-              size="small"
-              variant="ghost"
-              icon={<CopyIcon />}
-              onClick={copySource}
-              title="Ctrl+Shift+C"
-            >
-              Copy the {project.sourceLanguageName}
-            </Button>
-            {canTranslate && !(colour === "blue" && !current?.outdated) && (
-              <Button
-                size="small"
-                variant="ghost"
-                icon={<SparklesIcon />}
-                busy={busy === "llm"}
-                disabled={!project.llmAvailable || busy !== null}
-                aria-describedby={project.llmAvailable ? undefined : "llm-off"}
-                onClick={translateWithLlm}
-              >
-                Translate with the LLM
-              </Button>
-            )}
-            <VaryByButtons declared={detail.arguments} onVary={varyBy} />
-            {canAskLlm && (
-              <Label className="llm-switch">
-                <Switch
-                  checked={suggestionsOn}
-                  onChange={(event) => setSuggestionsOn(event.target.checked)}
-                />{" "}
-                LLM suggestions
-              </Label>
-            )}
-          </div>
+          {!current && tools}
           {masking.chips.length > 0 && (
             <div
               className="chips"
@@ -979,7 +997,7 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
               );
             return (
               <div key={form} className="form-input">
-                <Label htmlFor={inputId} className="input-label">
+                <Label htmlFor={inputId} className={form === "text" ? "sr-only" : "input-label"}>
                   {form === "text" ? (
                     `Translation into ${language.name}`
                   ) : (
@@ -1107,57 +1125,77 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
           )}
           {actionError !== undefined && <ErrorMessage error={actionError} />}
 
+          {pending && (
+            <div className="panel-hint" role="status">
+              {dirty
+                ? "A new suggestion will replace your pending one."
+                : pending.kind === "approval"
+                  ? "Your “Looks good” is waiting for review."
+                  : "Your suggestion is waiting for review."}
+              {!dirty && pending.value && (
+                <p className="translation-text" lang={tag} dir={direction}>
+                  {valueText(pending.value)}
+                </p>
+              )}
+            </div>
+          )}
+          {showConfirm && !current?.outdated && (
+            <p className="panel-hint muted">
+              {canEdit
+                ? "Edit the translation or approve it as written."
+                : "Edit the text to suggest a change, or choose Looks good."}
+            </p>
+          )}
           <div className="panel-actions">
-            <Button
-              variant={dirty ? "primary" : "secondary"}
-              busy={busy === "save"}
-              disabled={!dirty || errors.length > 0 || busy !== null}
-              onClick={() => submit()}
-              aria-describedby={errors.length > 0 ? "save-blocked" : undefined}
-              title={
-                canEdit
-                  ? "Save and go to the next string to do"
-                  : "Suggest and go to the next string to do"
-              }
-            >
-              {canEdit ? "Save" : "Suggest"}
-            </Button>
-            {canSuggest && colour === "green" && !dirty && (
+            {showConfirm && (
               <Button
                 variant="primary"
-                busy={busy === "approval"}
-                disabled={busy !== null}
-                icon={<CheckSquareIcon />}
-                onClick={() => action("approval")}
-              >
-                Looks good
-              </Button>
-            )}
-            {canEdit && !dirty && (colour === "green" || current?.outdated) && (
-              <Button
-                variant="primary"
-                busy={busy === "approve"}
-                disabled={busy !== null}
+                busy={busy === "approve" || busy === "approval"}
+                disabled={!props.loaded || errors.length > 0 || busy !== null}
                 icon={<CheckSquareIcon />}
                 title={
                   current?.outdated
                     ? `Confirm that the translation still fits the new ${project.sourceLanguageName}`
                     : undefined
                 }
-                onClick={() => action("approve")}
+                onClick={() => action(canEdit ? "approve" : "approval")}
               >
-                Approve
+                {canEdit ? "Approve" : "Looks good"}
               </Button>
             )}
-            {!dirty && (
-              <Button variant="ghost" disabled={busy !== null} onClick={props.onNext}>
-                Next to do
+            {showSave && (
+              <Button
+                variant={dirty ? "primary" : "secondary"}
+                busy={busy === "save"}
+                disabled={!dirty || errors.length > 0 || busy !== null}
+                onClick={() => submit()}
+                aria-describedby={errors.length > 0 ? "save-blocked" : undefined}
+                title={
+                  canEdit
+                    ? "Save and go to the next string to do"
+                    : "Suggest and go to the next string to do"
+                }
+              >
+                {canEdit ? "Save" : "Suggest"}
               </Button>
             )}
-            <span className="panel-save-hint">
-              {canEdit ? "Save" : "Suggest"} & continue <Kbd>Ctrl / ⌘ + Enter</Kbd>
-            </span>
+            {!dirty && !props.lastInQueue && (
+              <Button variant="ghost" disabled={busy !== null} onClick={() => props.onNext()}>
+                {props.reviewing && !pending ? "Skip" : "Next to do"}
+              </Button>
+            )}
+            {dirty && (
+              <span className="panel-save-hint">
+                {canEdit ? "Save" : "Suggest"} & continue <Kbd>Ctrl / ⌘ + Enter</Kbd>
+              </span>
+            )}
+            {props.lastInQueue && props.loaded && !showConfirm && !showSave && (
+              <span className="panel-hint">
+                End of this list. <Link to="/">All languages</Link>
+              </span>
+            )}
           </div>
+          {current && tools}
           {canEdit && current && !dirty && (
             <div className="panel-maintenance" role="group" aria-label="Manage this translation">
               {colour === "blue" && (
@@ -1188,10 +1226,13 @@ function Editor(props: TranslationPanelProps & { detail: StringDetail; loaded: b
               {canEdit ? "Saving" : "Suggesting"} waits until the errors are fixed.
             </p>
           )}
-          {canTranslate && !project.llmAvailable && (
-            <p id="llm-off" className="muted small">
-              LLM translation is off: this server has no LLM provider.
-            </p>
+          {project.llmAvailable && (
+            <QualityCheckButton
+              language={tag}
+              file={detail.file}
+              strings={[detail.id]}
+              onChecked={() => props.onChanged([detail.id])}
+            />
           )}
           {dirty && (
             <Button
@@ -1416,6 +1457,7 @@ function ReadOnly({
   const current = detail.translation;
   const direction = textDirection(language.tag);
   const languages = session.user?.languages;
+  const [volunteer, setVolunteer] = useState(false);
   return (
     <section className="panel-edit" aria-labelledby="edit-heading">
       <H3 ui id="edit-heading" className="panel-label">
@@ -1453,7 +1495,24 @@ function ReadOnly({
             Sign in
           </ButtonLink>
         </div>
-      ) : languages && languages.length > 0 && session.user.role !== "none" ? (
+      ) : session.user.volunteerRequest?.status === "pending" ? (
+        <p className="signin-prompt">
+          Your volunteer request is waiting for review. You can leave comments in the meantime.
+        </p>
+      ) : session.can("volunteer") ? (
+        <div className="signin-prompt">
+          <Button variant="primary" onClick={() => setVolunteer(true)}>
+            Help with {language.name}
+          </Button>
+          {volunteer && (
+            <VolunteerDialog
+              open
+              initialLanguage={language.tag}
+              onClose={() => setVolunteer(false)}
+            />
+          )}
+        </div>
+      ) : languages && languages.length > 0 ? (
         <p className="signin-prompt">
           You can take part in {languages.map(languageLabel).join(", ")}.
         </p>

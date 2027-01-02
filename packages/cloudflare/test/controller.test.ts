@@ -85,6 +85,13 @@ describe("controller sleep and wake-up hooks", () => {
     expect(calls.fetched).toBe(0);
     expect(calls.scheduled).toEqual([]);
   });
+  it("refuses a credential refresh from an older deployment or during a pause", async () => {
+    const { instance } = controller({});
+    const request = new Request("http://d1.quaso.internal/batch", { method: "POST" });
+    expect((await instance.refreshCredentials(request, "outdated")).status).toBe(503);
+    Object.assign(instance, { env: { QUASO_PAUSED: "true" } });
+    expect((await instance.refreshCredentials(request, "")).status).toBe(503);
+  });
   it("keeps busy work awake and replaces its scheduled wake-up", async () => {
     vi.spyOn(Date, "now").mockReturnValue(NOW);
     const { instance, calls } = controller({ ok: true, busy: true, nextWakeUp: NOW + 5000 });
@@ -174,6 +181,19 @@ function stoppedController(storage: DurableObjectStorage, running = false) {
 
 describe("controller start-up", () => {
   afterEach(() => vi.restoreAllMocks());
+  it("lets a slow request check progress without waking a sleeping server", async () => {
+    await runInDurableObject(freshObject(), async (_object, ctx) => {
+      const { instance, starts } = stoppedController(ctx.storage);
+      expect(await instance.startupStatus(ADDRESS, false)).toEqual({ state: "ready" });
+      expect(await ctx.storage.get("publicUrl")).toBeUndefined();
+      expect(starts).toHaveLength(0);
+
+      await instance.startupStatus(ADDRESS);
+      expect(await instance.startupStatus(ADDRESS, false)).toMatchObject({ state: "starting" });
+      await vi.waitFor(() => expect(starts).toHaveLength(1));
+      starts[0].finish();
+    });
+  });
   it("starts a sleeping server once for every caller, with room for a slow start", async () => {
     await runInDurableObject(freshObject(), async (_object, ctx) => {
       const { instance, starts } = stoppedController(ctx.storage);

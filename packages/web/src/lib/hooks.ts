@@ -47,12 +47,17 @@ export function useRememberLanguage(tag: string | null | undefined): void {
   }, [tag]);
 }
 
-export function preferredLanguage(tags: readonly string[]): string | undefined {
+export function lastLanguage(): string | null {
   let preferred = rememberedLanguage;
   try {
     preferred ??= globalThis.localStorage?.getItem(LAST_LANGUAGE) ?? null;
   } catch {
     // The first available language remains usable without storage.
   }
+  return preferred;
+}
+
+export function preferredLanguage(tags: readonly string[]): string | undefined {
+  const preferred = lastLanguage();
   return tags.find((tag) => tag === preferred) ?? tags[0];
 }

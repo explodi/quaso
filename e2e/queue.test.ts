@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import type { Page } from "puppeteer";
 import { expect } from "vitest";
 
 import { ANONYMOUS, SYSTEM, type Service } from "@quaso/service";
@@ -15,6 +16,21 @@ async function prepare(service: Service) {
     displayName: "Queue Owner",
     projectName: "Queue test",
   });
+}
+
+async function signIn(page: Page, email: string) {
+  await page.evaluate(
+    async (email, password) => {
+      const response = await fetch("/api/v1/auth/signin", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      if (!response.ok) throw new Error(`Sign-in ${response.status}`);
+    },
+    email,
+    PASSWORD,
+  );
 }
 
 browserTest(
@@ -39,18 +55,7 @@ browserTest(
     const { page, problems } = await openTab(browser, server, "/signin", (page) =>
       page.setViewport({ width: 1440, height: 1000 }),
     );
-    await page.evaluate(
-      async (email, password) => {
-        const response = await fetch("/api/v1/auth/signin", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password }),
-        });
-        if (!response.ok) throw new Error(`Sign-in ${response.status}`);
-      },
-      EMAIL,
-      PASSWORD,
-    );
+    await signIn(page, EMAIL);
     await page.goto(`${server.url}/translate/de`, { waitUntil: "networkidle0" });
     const panel = (key: string) =>
       waitFor(
@@ -163,6 +168,136 @@ browserTest(
     expect(await text(page, ".queue-navigation [role=status]")).toBe("401 / 401");
     await press(page, "ArrowUp", ["Alt", "Shift"]);
     await waitFor(page, () => document.querySelector(".panel-key code")?.textContent === "k200");
+    expect(problems).toStrictEqual([]);
+  },
+);
+
+async function prepareProofreading(service: Service) {
+  await prepare(service);
+  await service.upload(SYSTEM, {
+    languages: ["de"],
+    files: [
+      {
+        path: "menu.json",
+        repoPath: "menu.json",
+        content: '{"play":"Start a new game","save":"Save progress"}',
+      },
+    ],
+  });
+  await service.importTranslations(SYSTEM, {
+    language: "de",
+    as: "green",
+    files: [{ path: "menu.json", content: '{"play":"Neues Spiel starten","save":"Speichern"}' }],
+  });
+}
+
+browserTest(
+  "on a phone a contributor can proofread, suggest a fix and revisit a pending decision",
+  {
+    async prepare(service) {
+      await prepareProofreading(service);
+      const { user } = await service.signUp(ANONYMOUS, {
+        email: "reader@example.com",
+        password: PASSWORD,
+        displayName: "Reader",
+      });
+      await service.updateMember(SYSTEM, { id: user.id, role: "contributor", languages: ["de"] });
+    },
+  },
+  async ({ server, browser }) => {
+    const { page, problems } = await openTab(browser, server, "/signin", (page) =>
+      page.setViewport({ width: 360, height: 740, hasTouch: true, isMobile: true }),
+    );
+    await signIn(page, "reader@example.com");
+    await page.goto(`${server.url}/translate/de?state=green`, { waitUntil: "networkidle0" });
+    const confirm = ".panel-actions .btn-primary";
+    expect(await text(page, confirm)).toBe("Looks good");
+    expect(await text(page, ".queue-navigation [role=status]")).toBe("1 / 2");
+    expect(
+      await page.$eval(confirm, (button) => button.getBoundingClientRect().bottom),
+    ).toBeLessThan(740);
+    await page.tap(confirm);
+    await waitFor(page, () => document.querySelector(".panel-key code")?.textContent === "save");
+    await waitFor(page, () => document.activeElement?.id === "panel-heading");
+    await waitFor(
+      page,
+      () => document.querySelector(".panel-actions .btn-primary:enabled") !== null,
+    );
+    expect(await text(page, ".contribution-count")).toContain("1 sent");
+    await page.tap("#translation-text");
+    // Reserve room for the on-screen keyboard.
+    await page.setViewport({ width: 360, height: 390, hasTouch: true, isMobile: true });
+    await waitFor(
+      page,
+      () =>
+        document.activeElement?.id === "translation-text" &&
+        document.activeElement.getBoundingClientRect().bottom <= innerHeight,
+    );
+    await page.evaluate(() =>
+      document.querySelector<HTMLTextAreaElement>("#translation-text")!.select(),
+    );
+    await page.keyboard.type("Fortschritt speichern");
+    expect(await text(page, confirm)).toBe("Suggest");
+    expect(
+      await page.$eval(confirm, (button) => button.getBoundingClientRect().bottom),
+    ).toBeLessThanOrEqual(390);
+    await page.tap(confirm);
+    await page.setViewport({ width: 360, height: 740, hasTouch: true, isMobile: true });
+    await waitFor(page, () =>
+      document
+        .querySelector(".panel-hint[role=status]")
+        ?.textContent?.includes("waiting for review"),
+    );
+    await waitFor(page, () =>
+      document.querySelector(".contribution-count")?.textContent?.includes("2 sent"),
+    );
+    expect(await text(page, ".panel-hint[role=status]")).toContain("Fortschritt speichern");
+    await page.tap(".editor-string-navigation button:first-child");
+    await waitFor(page, () =>
+      document.querySelector(".panel-hint[role=status]")?.textContent?.includes("Looks good"),
+    );
+    expect(await page.$(confirm)).toBeNull();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+    expect(problems).toStrictEqual([]);
+  },
+);
+
+browserTest(
+  "approving advances through green translations until the review queue is done",
+  { prepare: prepareProofreading },
+  async ({ server, browser }) => {
+    const { page, problems } = await openTab(browser, server, "/signin", (page) =>
+      page.setViewport({ width: 320, height: 640, hasTouch: true, isMobile: true }),
+    );
+    await signIn(page, EMAIL);
+    await page.goto(`${server.url}/translate/de?state=green`, { waitUntil: "networkidle0" });
+    const confirm = ".panel-actions .btn-primary";
+    expect(await text(page, confirm)).toBe("Approve");
+    await page.tap(confirm);
+    await waitFor(page, () => document.querySelector(".panel-key code")?.textContent === "save");
+    await waitFor(
+      page,
+      () => document.querySelector(".panel-actions .btn-primary:enabled") !== null,
+    );
+    expect(await text(page, ".contribution-count")).toContain("1 proofread");
+    await page.tap(confirm);
+    await waitFor(
+      page,
+      () => document.querySelector(".queue-navigation [role=status]")?.textContent === "Done",
+    );
+    expect(await text(page, ".contribution-count")).toContain("2 proofread");
+    await waitFor(
+      page,
+      () => document.querySelector(".panel-actions a")?.textContent === "All languages",
+    );
+    expect(await page.evaluate(() => document.querySelector(".pane-panel")!.scrollWidth)).toBe(320);
+    await page.tap(".panel-actions a");
+    await page.waitForSelector(".leaderboard summary");
+    await page.tap(".leaderboard summary");
+    await page.waitForSelector(".leaderboard li", { visible: true });
+    expect(await text(page, ".leaderboard bdi")).toBe("Queue Owner");
+    expect(await text(page, ".leaderboard strong")).toBe("2");
+    expect(await text(page, ".language-done")).toContain("All proofread");
     expect(problems).toStrictEqual([]);
   },
 );

@@ -7,7 +7,7 @@
 import { assert, expect } from "vitest";
 
 import type { SessionInfo } from "@quaso/core";
-import { ANONYMOUS, SYSTEM } from "@quaso/service";
+import { ANONYMOUS, type Service, SYSTEM } from "@quaso/service";
 import {
   apiError,
   browserTest,
@@ -29,30 +29,80 @@ const HOSTILE = [
   "/%5C/evil.example/pwned",
 ];
 
+async function prepareEmail(service: Service) {
+  // Email is configured in Settings → Email, as an administrator would.
+  await service.updateSettings(SYSTEM, {
+    email: { provider: "resend", from: "Quaso <quaso@example.com>", accountId: "" },
+  });
+  await service.setSecret(SYSTEM, { name: "email_api_key", value: "unused-browser-test-key" });
+  const setup = await service.ensureSetupToken(SYSTEM, {});
+  await service.completeSetup(ANONYMOUS, {
+    token: setup.token!,
+    email: "owner@example.com",
+    password: "correct horse battery",
+    displayName: "Project Owner",
+    projectName: "Recovery test",
+  });
+  await service.signUp(ANONYMOUS, {
+    email: "recovery@example.com",
+    password: "previous password",
+    displayName: "Recovery User",
+  });
+}
+
 browserTest(
-  "an unverified email sign-in link explains recovery and the password reset works",
+  "the header and a sign-in link in another tab keep the chosen volunteer language",
   {
     async prepare(service) {
-      // Email is configured in Settings → Email, as an administrator would.
-      await service.updateSettings(SYSTEM, {
-        email: { provider: "resend", from: "Quaso <quaso@example.com>", accountId: "" },
-      });
-      await service.setSecret(SYSTEM, { name: "email_api_key", value: "unused-browser-test-key" });
-      const setup = await service.ensureSetupToken(SYSTEM, {});
-      await service.completeSetup(ANONYMOUS, {
-        token: setup.token!,
-        email: "owner@example.com",
-        password: "correct horse battery",
-        displayName: "Project Owner",
-        projectName: "Recovery test",
-      });
-      await service.signUp(ANONYMOUS, {
+      await prepareEmail(service);
+      await service.addLanguage(SYSTEM, { tag: "fr" });
+      const verification = await service.createEmailToken(SYSTEM, {
         email: "recovery@example.com",
-        password: "previous password",
-        displayName: "Recovery User",
+        purpose: "verify",
       });
+      assert(verification);
+      await service.verifyEmail(ANONYMOUS, { token: verification.token });
+    },
+    intercept(request) {
+      // Issue the token directly instead of contacting the mail provider.
+      if (new URL(request.url).pathname === "/api/v1/auth/email-link/request") {
+        return new Response(null, { status: 204 });
+      }
     },
   },
+  async ({ server, browser }) => {
+    const signup = await openTab(browser, server, "/signup?next=%2F%3Fjoin%3Dfr");
+    await signup.page.click(".header-end a");
+    await waitFor(signup.page, () => location.pathname === "/signin");
+    expect(await signup.page.evaluate(() => new URLSearchParams(location.search).get("next"))).toBe(
+      "/?join=fr",
+    );
+    await signup.page.click(".auth-links button");
+    await signup.page.type('main input[type="email"]', "recovery@example.com");
+    await signup.page.click('main button[type="submit"]');
+    await waitFor(signup.page, () =>
+      document.querySelector("main")?.textContent?.includes("Check your email"),
+    );
+
+    const link = await server.service.createEmailToken(SYSTEM, {
+      email: "recovery@example.com",
+      purpose: "signin",
+    });
+    assert(link);
+    const { page, problems } = await openTab(browser, server, `/signin/link?token=${link.token}`);
+    await page.click("main button");
+    await waitFor(page, () => document.querySelector(".volunteer-form input:checked") !== null);
+    expect(await page.evaluate(() => location.search)).toBe("?join=fr");
+    expect(await text(page, ".volunteer-form .check-label")).toContain("French");
+    expect(await page.evaluate(() => localStorage.getItem("quaso:email-join"))).toBeNull();
+    expect(signup.problems).toStrictEqual([]);
+    expect(problems).toStrictEqual([]);
+  },
+);
+
+browserTest(
+  "an unverified email sign-in link explains recovery and the password reset works",
+  { prepare: prepareEmail },
   async ({ server, browser }) => {
     const link = await server.service.createEmailToken(SYSTEM, {
       email: "recovery@example.com",

@@ -329,3 +329,37 @@ browserTest(
     expect(problems).toStrictEqual([]);
   },
 );
+
+browserTest(
+  "on a phone a visitor can learn, find a native language and open its proofreading list",
+  {
+    seed: true,
+    async prepare(service) {
+      await service.updateSettings(SYSTEM, {
+        name: "Wanderer",
+        welcomeMessage: "Help tell our story.",
+      });
+    },
+  },
+  async ({ server, browser }) => {
+    const { page, problems } = await openTab(browser, server, "/", (page) =>
+      page.setViewport({ width: 320, height: 740, isMobile: true, hasTouch: true }),
+    );
+    expect(await text(page, "main h1")).toBe("Help translate Wanderer");
+    expect(await text(page, ".invitation")).toContain("Help tell our story.");
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.tap(".guide-button");
+    expect(await text(page, "dialog")).toContain("Looks good");
+    await press(page, "Escape");
+    await page.tap(".leaderboard summary");
+    expect(await text(page, ".leaderboard")).toContain("Top proofreaders");
+    await page.type("#language-search", "polski");
+    await waitFor(page, () => document.querySelectorAll(".language-row").length === 1);
+    expect(await text(page, ".language-row")).toContain("Polish");
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.tap('.language-work a[href="/translate/pl?state=green"]');
+    await waitFor(page, () => document.querySelector(".signin-prompt") !== null);
+    expect(await text(page, "main h1")).toContain("Proofread Polish");
+    expect(problems).toEqual([]);
+  },
+);

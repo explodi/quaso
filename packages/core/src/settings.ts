@@ -111,6 +111,8 @@ export const ProjectSettings = s.object({
         "ICU MessageFormat ({name}, {n, plural, …}) instead of i18next's {{name}} and $t()",
       ),
   }),
+  welcomeMessage: s.string({ maxLength: 180 }),
+  homePalette: s.enum(["meadow", "sunset", "lavender"]),
   logoUrl: s.string({ maxLength: 2000 }).nullable(),
   links: s.array(
     s.object({
@@ -133,6 +135,8 @@ export const UpdateSettingsRequest = s.object({
   description: ProjectSettings.shape.description.optional(),
   sourceLanguage: LanguageTag.optional(),
   syntax: ProjectSettings.shape.syntax.optional(),
+  welcomeMessage: ProjectSettings.shape.welcomeMessage.optional(),
+  homePalette: ProjectSettings.shape.homePalette.optional(),
   logoUrl: ProjectSettings.shape.logoUrl.optional(),
   links: ProjectSettings.shape.links.optional(),
   languageRequestsEnabled: ProjectSettings.shape.languageRequestsEnabled.optional(),
@@ -174,6 +178,8 @@ export const RepositorySettings = s
       .optional()
       .describe("What the game or app is, for the LLM"),
     syntax: ProjectSettings.shape.syntax.partial().optional(),
+    welcomeMessage: ProjectSettings.shape.welcomeMessage.optional(),
+    homePalette: ProjectSettings.shape.homePalette.optional(),
     logoUrl: ProjectSettings.shape.logoUrl.optional(),
     links: ProjectSettings.shape.links.optional(),
     languageRequestsEnabled: ProjectSettings.shape.languageRequestsEnabled.optional(),

@@ -31,9 +31,12 @@ link, choose **Revoke invite**.
 
 ## Answer volunteer requests
 
-A signed-in person without a role can choose **Become a volunteer**, select languages and write a
-message. Open **Team**, choose **Review volunteer access**, and check the role and the languages. Then
-choose **Approve volunteer** or **Reject request**.
+Share your Quaso home page with players. To write your own invitation or change its colors, open
+**Settings → Project details** and set **Welcome message** and **Home page colors**.
+
+Players can choose **Join the team**, pick a language and sign in to send a request. To answer one,
+open **Team**, choose **Review volunteer access** and check the role and languages. Then choose
+**Approve volunteer** or **Reject request**.
 
 ## Change or remove a person
 

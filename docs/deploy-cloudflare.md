@@ -1,8 +1,11 @@
 # Deploy on Cloudflare
 
 Quaso runs in your own Cloudflare account, so you have no machine to look after. You keep one short config
-file, and Wrangler, Cloudflare's command-line tool, deploys it. The server sleeps when nobody uses it: a
-small team pays about US$6.50 a month, plus its LLM use.
+file, and Wrangler, Cloudflare's command-line tool, deploys it. A small team pays about US$6.50 a month,
+plus its LLM use.
+
+Once you set up the project, a Worker serves the home page and reads translations from D1 while the
+container sleeps. Signing in, changing translations and running jobs can start the container.
 
 **Anyone who can open the address can read your source text and translations.** Only people you approve
 can change them. For text that must stay secret, [use the CLI only](quickstart.md).

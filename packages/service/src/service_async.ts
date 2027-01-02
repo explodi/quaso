@@ -22,6 +22,8 @@ import { asyncWriteMethods } from "./write_methods.ts";
 export type AsyncServiceOptions = Omit<ServiceOptions, "sql"> & {
   sql: Sql;
   store?: Store;
+  /** Share revision-keyed progress between requests to the same database. */
+  cache?: MemoryCache;
   background?: { busy(): boolean; nextWakeUp(): number | null };
 };
 
@@ -31,7 +33,8 @@ export function createAsyncService(options: AsyncServiceOptions): Service {
   const model = options.defaultModel ?? FALLBACK_MODEL;
   const checkedSql = withContextualChecks(options.sql);
   // A whole project's progress is a few megabytes; the server peaks near half of its memory.
-  const cache = new MemoryCache({ budgetBytes: 32 * 1024 * 1024, defaultTtlMs: 5 * 60_000 });
+  const cache =
+    options.cache ?? new MemoryCache({ budgetBytes: 32 * 1024 * 1024, defaultTtlMs: 5 * 60_000 });
   const publication =
     options.store === undefined
       ? null

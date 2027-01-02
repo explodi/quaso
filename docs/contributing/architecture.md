@@ -48,8 +48,8 @@ The same service code runs in two places:
 | Your computer or a VM | Docker, or `npm run dev`               | `quaso.sqlite` in the data folder | The data folder   |
 | Cloudflare            | A Cloudflare container behind a Worker | D1                                | R2                |
 
-On Cloudflare, the Worker serves the website and the published files itself. It keeps public API answers for a
-short time, and sends other requests to the container.
+On Cloudflare, the Worker serves the website, community reads and published files. It keeps public API
+answers for a short time and sends edits, administrative requests and background work to the container.
 
 ### Ports
 

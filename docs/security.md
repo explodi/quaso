@@ -15,6 +15,9 @@ repository.
 - Every translation, every suggestion, and the history of each string.
 - The comments on strings, and the glossary with its notes.
 - The activity list, with the display names of the people who made changes.
+- The [top proofreaders](api.md#read-progress) on the home page, with their display names and counts.
+
+Choose a display name you are comfortable sharing in **Account**.
 
 Quaso has no private mode. Email addresses, API keys, settings and backups are for signed-in people with
 the right role only. The server asks search engines to leave out its data addresses, but it does not

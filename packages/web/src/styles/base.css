@@ -355,3 +355,13 @@ html {
     max-width: none;
   }
 }
+
+@media (max-width: 24rem) {
+  .header .nav-workspace .dropdown-trigger {
+    padding-inline: var(--space-1);
+    gap: var(--space-1);
+  }
+  .header .nav-workspace .dropdown-trigger .icon {
+    display: none;
+  }
+}

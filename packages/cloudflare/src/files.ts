@@ -2,7 +2,7 @@
 /** Published downloads read D1 metadata and immutable R2 bytes without starting the container. */
 import {
   authenticateTokenAsync,
-  createD1Sql,
+  type Sql,
   createR2Store,
   type Logger,
   ServiceError,
@@ -26,7 +26,7 @@ import { publishedFiles } from "../../server/src/routes/files.ts";
 import { insecureLocal, SessionCookies } from "../../server/src/sessions.ts";
 import { INSTANCE_SECRETS } from "../../service/src/instance_secrets.ts";
 import { publicOrigin } from "./address.ts";
-import { handleD1 } from "./d1_handler.ts";
+import { workerSql } from "./container.ts";
 import { handleR2 } from "./r2_handler.ts";
 
 export const PUBLISHED_OBJECT_CACHE = "quaso-published-objects";
@@ -44,7 +44,7 @@ export async function servePublishedFile(
   requestId: string,
   waitUntil: (promise: Promise<unknown>) => void,
 ): Promise<Response> {
-  const sql = createD1Sql({ fetch: (input, init) => handleD1(new Request(input, init), env.DB) });
+  const sql = workerSql(env);
   const store = createR2Store({
     fetch: (input, init) => handleR2(new Request(input, init), env.BACKUPS),
   });
@@ -163,7 +163,7 @@ export async function servePublishedFile(
 }
 
 /** The key the server made on its first start, so that both accept each other's cookies. */
-async function cookieKey(sql: ReturnType<typeof createD1Sql>): Promise<string> {
+async function cookieKey(sql: Sql): Promise<string> {
   const [rows] = await sql.read([INSTANCE_SECRETS]);
   const key = rows.find((row) => row.name === "instance_key")?.value;
   // Before the server's first start nobody has a valid cookie, so no signature may match.

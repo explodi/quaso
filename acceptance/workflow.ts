@@ -177,7 +177,14 @@ export async function runWorkflow(options: WorkflowOptions): Promise<{ job: JobI
       () => {
         const rows = [...document.querySelectorAll(".language-row")];
         return (
-          rows.length === 10 && rows.every((row) => row.textContent?.includes("10 words left"))
+          rows.length === 10 &&
+          rows.every((row) => {
+            const missing = row.querySelector('a[href$="?state=untranslated"]');
+            const changed = row.querySelector('a[href$="?state=outdated"]');
+            return (
+              missing?.textContent === "5 to translate" && changed?.textContent === "1 outdated"
+            );
+          })
         );
       },
       [],

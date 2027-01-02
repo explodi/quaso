@@ -20,6 +20,7 @@ import { ApiError, browserAuthUrl, requestEmailLink, signIn } from "../../lib/ap
 import { useMutation } from "../../lib/data.ts";
 import { href, Link, safeNext, useRoute } from "../../lib/router.tsx";
 import { useSession } from "../../lib/session.tsx";
+import { rememberEmailJoin } from "./SignInLink.tsx";
 import { AuthCard, NoAccounts } from "./AuthCard.tsx";
 
 export function SignIn() {
@@ -40,7 +41,12 @@ export function SignIn() {
       navigate(next, { replace: true });
     },
   });
-  const linkMutation = useMutation(requestEmailLink, { onSuccess: () => setLinkSent(true) });
+  const linkMutation = useMutation(requestEmailLink, {
+    onSuccess: () => {
+      rememberEmailJoin(next);
+      setLinkSent(true);
+    },
+  });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

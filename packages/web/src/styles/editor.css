@@ -204,6 +204,20 @@
   font-variant-numeric: tabular-nums;
 }
 
+.editor-position {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.contribution-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--success);
+  font-weight: 600;
+}
+
 .translation-workspace {
   width: 100%;
   max-width: 62rem;
@@ -231,13 +245,34 @@
     --queue-width: 100%;
   }
   .editor-bar {
-    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    gap: var(--space-1);
   }
   .editor-identity {
-    flex: 1 1 100%;
+    flex-direction: row;
+    align-items: center;
   }
-  .editor-bar-end {
-    margin-inline-start: 0;
+  .editor-back {
+    min-width: var(--control-height);
+    min-height: var(--control-height);
+    justify-content: center;
+  }
+  .editor-back span,
+  .editor-title .heading-tag,
+  .editor-bar-end .btn-ghost,
+  .editor[data-mobile-pane="translation"] .editor-bar-end {
+    display: none;
+  }
+  .editor-title.heading.heading-ui {
+    font-size: var(--heading-compact);
+  }
+  .editor-string-navigation {
+    padding: 0 var(--space-2);
+    gap: var(--space-1);
+  }
+  .editor-string-navigation .btn {
+    gap: var(--space-1);
+    padding-inline: var(--space-1);
   }
   .editor-mobile-switch {
     display: flex;
@@ -552,6 +587,7 @@
 
 .panel-file {
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 
 .panel-description {
@@ -706,7 +742,7 @@
   font-size: var(--text-sm);
 }
 
-.panel-arguments dd {
+.panel-arguments p {
   margin: 0;
   color: var(--fg-muted);
   overflow-wrap: anywhere;
@@ -993,14 +1029,62 @@
   margin-bottom: var(--space-3);
 }
 
-@media (max-width: 36rem) {
+@media (max-width: 44rem) {
   .translation-workspace {
     padding: var(--space-3);
+    gap: var(--space-3);
+  }
+  .panel {
+    gap: var(--space-3);
+  }
+  .panel-head {
+    flex-flow: row wrap;
+    gap: var(--space-1) var(--space-2);
+    align-items: baseline;
+  }
+  .panel-head .state-badges {
+    margin-inline-start: auto;
   }
   .panel-source,
   .panel-edit,
   .panel-tabs {
     padding: var(--space-3);
+    gap: var(--space-2);
+  }
+  .panel-edit .chip {
+    min-height: var(--control-height);
+    max-width: 100%;
+    padding-inline: var(--space-3);
+    overflow-wrap: anywhere;
+  }
+  .panel-edit .chip-key,
+  .panel-save-hint,
+  .llm-offer-key {
+    display: none;
+  }
+  .panel-actions {
+    padding-block-end: env(safe-area-inset-bottom);
+  }
+  .panel-actions .btn-primary {
+    flex: 1;
+  }
+  .panel-actions .btn-ghost {
+    flex: 0 0 auto;
+  }
+  .panel-actions .panel-hint {
+    flex: 1;
+  }
+  .panel-edit .link-button {
+    min-height: var(--control-height);
+  }
+  .panel-tabs .tab {
+    min-height: var(--control-height);
+  }
+  .pane-strings:has(.strings-filters[open]) {
+    overflow-y: auto;
+  }
+  .strings-filters[open] .state-filter {
+    gap: var(--space-2);
   }
 }
 

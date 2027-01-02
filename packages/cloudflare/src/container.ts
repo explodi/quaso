@@ -4,12 +4,13 @@
  * controlled by a Durable Object from `@cloudflare/containers`. The server inside keeps
  * nothing: its disk is wiped when the instance stops, so it uses private D1/R2 bindings.
  * It goes to sleep after `CONTAINER_SLEEP_AFTER`
- * without requests (default 10 minutes), and the next request the cache can't answer wakes
+ * without requests (default 10 minutes), and the next request the Worker can't answer wakes
  * it, which can take a minute: the website, served by the Worker, shows how far along it is
  * (`startupStatus`).
  *
  * The Worker passes the server the settings it needs as environment variables.
  */
+import { createD1Sql, type Sql } from "@quaso/service";
 import { Container } from "@cloudflare/containers";
 import { publicOrigin } from "./address.ts";
 import { handleD1 } from "./d1_handler.ts";
@@ -90,6 +91,37 @@ export function sleepAfter(env: Pick<Env, "CONTAINER_SLEEP_AFTER">): string {
   return value && /^[1-9]\d*[smh]$/.test(value) ? value : DEFAULT_SLEEP_AFTER;
 }
 
+export function containerStub(env: Env) {
+  const namespace = env.QUASO_CONTAINER;
+  const hint = locationHint(env.LOCATION_HINT);
+  return namespace.get(
+    namespace.idFromName(CONTAINER_NAME),
+    hint ? { locationHint: hint } : undefined,
+  );
+}
+
+/**
+ * Reads go straight to D1. A cookie renewal or API key's last-use update is rare and
+ * needs the controller's pause check, even if a deploy overtakes this request.
+ */
+export function workerSql(env: Env): Sql {
+  const local = createD1Sql({ fetch: (input, init) => handleD1(new Request(input, init), env.DB) });
+  const guarded = createD1Sql({
+    fetch: (input, init) => {
+      // The timeout signal belongs to the Worker request and cannot cross RPC.
+      const request = new Request(input, { ...init, signal: undefined });
+      return containerStub(env).refreshCredentials(request, env.CF_VERSION_METADATA?.id ?? "");
+    },
+  });
+  return {
+    read: local.read,
+    commit: guarded.commit,
+    async migrate() {
+      throw new Error("Only the server can migrate D1.");
+    },
+  };
+}
+
 export class QuasoContainer extends Container<Env> {
   private requests = new Set<Promise<Response>>();
   /** The start in progress, shared by every request that waits for it. */
@@ -108,6 +140,11 @@ export class QuasoContainer extends Container<Env> {
    */
   private paused() {
     return this.env.QUASO_PAUSED === "true";
+  }
+  /** Even an older Worker must stop refreshing credentials once a restore starts. */
+  async refreshCredentials(request: Request, deployment: string): Promise<Response> {
+    if (this.paused() || this.deployId() !== deployment) return new Response(null, { status: 503 });
+    return this.ctx.blockConcurrencyWhile(() => handleD1(request, this.env.DB));
   }
   private async serverReady() {
     const state = await this.getState();
@@ -150,17 +187,21 @@ export class QuasoContainer extends Container<Env> {
     if ((await this.ctx.storage.get<string>("publicUrl")) === address) return;
     await this.ctx.storage.put("publicUrl", address);
   }
-  /** Whether the server is ready; if it isn't, starts it without waiting. */
-  async startupStatus(url: string): Promise<StartupStatus> {
+  /** A passive check reports only an ongoing start. An idle container can stay asleep. */
+  async startupStatus(url: string, start = true): Promise<StartupStatus> {
     if (this.paused()) {
       await this.stop();
       return { state: "paused", stopped: this.ctx.container?.running !== true };
     }
-    await this.rememberAddress(url);
-    if (await this.serverReady()) return { state: "ready" };
-    this.startServer().catch((error) =>
-      createLogger("controller").error("The container didn't start", { error }),
-    );
+    if (start) {
+      await this.rememberAddress(url);
+      if (await this.serverReady()) return { state: "ready" };
+      this.startServer().catch((error) =>
+        createLogger("controller").error("The container didn't start", { error }),
+      );
+    } else if (!this.startup) {
+      return { state: "ready" };
+    }
     const startedAt = this.startup?.startedAt ?? Date.now();
     const expectedMs = (await this.ctx.storage.get<number>("lastStartMs")) ?? TYPICAL_START_MS;
     return { state: "starting", elapsedMs: Date.now() - startedAt, expectedMs };

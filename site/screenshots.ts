@@ -16,7 +16,7 @@ import { type App, createApp } from "../packages/server/src/app.ts";
 import { serve } from "../packages/server/src/http/serve.ts";
 import { memoryLogger, testConfig } from "../packages/server/src/testing/helpers.ts";
 import { realService } from "../packages/server/src/testing/real_service.ts";
-import { screenshotProvider, seedScreenshotProject } from "./screenshot_fixture.ts";
+import { screenshotProvider, seedScreenshotProject, translator } from "./screenshot_fixture.ts";
 
 const OUT = fileURLToPath(new URL("./public/screenshots/", import.meta.url));
 const GAME = fileURLToPath(new URL("../examples/demo-game/", import.meta.url));
@@ -28,6 +28,8 @@ interface View {
   ready: string;
   theme?: "dark";
   height?: number;
+  width?: number;
+  viewer?: "visitor" | "contributor";
 }
 
 await ensureWebsiteBuilt();
@@ -50,7 +52,15 @@ try {
   });
   const editor = `/translate/en?file=game.json&id=${project.body}`;
   const views: View[] = [
-    { name: "dashboard", path: "/", ready: "Continue translating" },
+    { name: "dashboard", path: "/", ready: "Top proofreaders", viewer: "visitor" },
+    {
+      name: "proofread-mobile",
+      path: `/translate/en?state=green&id=${project.body}`,
+      ready: "Looks good",
+      width: 390,
+      height: 844,
+      viewer: "contributor",
+    },
     { name: "editor-en", path: editor, ready: "Collect {total} pats of butter" },
     { name: "editor-dark", path: editor, ready: "Collect {total} pats of butter", theme: "dark" },
     {
@@ -85,13 +95,26 @@ async function withPage(height: number, capture: (page: Page) => Promise<void>) 
   await context.close();
 }
 
-async function captureView({ name, path, ready, theme, height }: View) {
+async function captureView({ name, path, ready, theme, height, width, viewer }: View) {
   await withPage(height ?? 960, async (page) => {
     await page.evaluateOnNewDocument(
       (value) => localStorage.setItem("quaso.theme", value),
       theme ?? "light",
     );
-    await page.goto(`${url}/auth/dev-login`, { waitUntil: "networkidle0" });
+    if (width) await page.setViewport({ width, height: height ?? 960 });
+    if (viewer === "contributor") {
+      await page.goto(url);
+      await page.evaluate(async (credentials) => {
+        const response = await fetch("/api/v1/auth/signin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(credentials),
+        });
+        if (!response.ok) throw new Error(`Sign-in failed (${response.status})`);
+      }, translator);
+    } else if (viewer !== "visitor") {
+      await page.goto(`${url}/auth/dev-login`, { waitUntil: "networkidle0" });
+    }
     await page.goto(url + path, { waitUntil: "networkidle0" });
     await waitFor(
       page,

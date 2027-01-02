@@ -42,6 +42,7 @@ import type {
   TranslationActionRequest,
   TranslationInfo,
 } from "@quaso/core";
+import { waitUntilAwake } from "./wake.ts";
 import { DEFAULT_CONFIG } from "./config.ts";
 
 export class ApiError extends Error {
@@ -223,6 +224,7 @@ async function send(path: string, options: RequestOptions, accept: string): Prom
     body = JSON.stringify(options.body);
   }
   let response: Response;
+  const timer = sameOrigin() ? setTimeout(() => void waitUntilAwake(), 1500) : undefined;
   try {
     response = await settings.fetch(apiUrl(path, options.query), {
       method: options.method ?? "GET",
@@ -241,8 +243,11 @@ async function send(path: string, options: RequestOptions, accept: string): Prom
       "unavailable",
       "The server can't be reached. Check your connection and try again.",
     );
+  } finally {
+    clearTimeout(timer);
   }
   if (response.ok) return response;
+  if (response.status === 503 && sameOrigin()) void waitUntilAwake();
   const error = errorFromResponse(response.status, await response.text());
   // Signed out meanwhile (an expired session). Not for the sign-in endpoints, where 401
   // means a wrong password, or the session itself, which would ask again and again.
