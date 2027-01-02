@@ -102,7 +102,7 @@ export const PUBLICATION_CASES: { name: string; run(sql: Sql): Promise<void> }[]
     },
   },
   {
-    name: "a failed LLM alarm restores its separate deadline and can retry",
+    name: "a failed LLM alarm waits five seconds, then runs the job",
     async run(sql) {
       let offline = false;
       const guardedSql: Sql = {
@@ -118,15 +118,45 @@ export const PUBLICATION_CASES: { name: string; run(sql: Sql): Promise<void> }[]
           return sql.read(statements);
         },
       };
-      const { api } = setup(guardedSql, { provider: createFakeTranslator() });
+      const { api, time } = setup(guardedSql, { provider: createFakeTranslator() });
       await api.start();
-      await api.upload(SYSTEM, { files: [FILE], languages: ["de"] });
+      const uploaded = await api.upload(SYSTEM, { files: [FILE], languages: ["de"] });
       offline = true;
       await fail(() => api.alarm());
       const health = await api.getHealth(SYSTEM, {});
-      checkEqual([health.busy, health.nextWakeUp], [false, 100]);
+      checkEqual([health.busy, health.nextWakeUp], [false, 5100]);
+      time.now = 5100;
       await api.alarm();
-      checkEqual((await api.getHealth(SYSTEM, {})).nextWakeUp, 5100);
+      checkEqual((await api.getJob(SYSTEM, { id: uploaded.job!.id })).status, "done");
+    },
+  },
+  {
+    name: "a job continues at the next alarm after the database refused its run and its new wake-up",
+    async run(sql) {
+      let offline = false;
+      const guardedSql: Sql = {
+        ...sql,
+        async read(statements) {
+          if (offline) throw new Error("offline");
+          return sql.read(statements);
+        },
+        async commit(revision, statements) {
+          if (offline) throw new Error("offline");
+          return sql.commit(revision, statements);
+        },
+      };
+      const provider = scriptedProvider(async (_request, index) => {
+        offline = index === 0;
+        return undefined;
+      });
+      const { api } = setup(guardedSql, { provider, llmConcurrency: 1 });
+      await api.start();
+      const uploaded = await api.upload(SYSTEM, { files: [FILE], languages: ["de"] });
+      await fail(() => api.alarm());
+      offline = false;
+      checkEqual((await api.getJob(SYSTEM, { id: uploaded.job!.id })).status, "running");
+      await api.alarm();
+      checkEqual((await api.getJob(SYSTEM, { id: uploaded.job!.id })).status, "done");
     },
   },
   {

@@ -2,9 +2,10 @@
 /** Serialized job alarms and durable wake-ups for the async service. */
 import { SYSTEM } from "../api.ts";
 import { silentLogger, type Scheduler, type Sql } from "../ports.ts";
-import { createAsyncWakeUps } from "../wakeups.ts";
+import { createAsyncWakeUps, NEXT_ALARM } from "../wakeups.ts";
 import { StoredLlm, type StoredLlmOptions } from "../llm/configuration.ts";
 import { FALLBACK_MODEL } from "../context.ts";
+import { RETRY_BASE_MS } from "./runner.ts";
 import { runJobsAsync, type AsyncJobsOptions } from "./runner_async.ts";
 import { resumeJobsAsync } from "./store.ts";
 
@@ -38,8 +39,9 @@ export function createAsyncLlm(
       await wakeUps.finish(due, next, clock());
     } catch (error) {
       if (separateDeadline) {
+        // The passed due time would fire at once, and a database in trouble needs a pause.
         try {
-          await wakeUps.schedule(due ?? clock());
+          await wakeUps.schedule(clock() + RETRY_BASE_MS);
         } catch (cause) {
           logger.error("Couldn't re-arm the failed LLM alarm", { error: cause });
         }
@@ -57,6 +59,21 @@ export function createAsyncLlm(
       return running !== null;
     },
     nextWakeUp: () => wakeUps.next(),
+    /**
+     * Whether a job waits with no wake-up stored. A run deletes its wake-up while it works; if
+     * the run fails and the database refuses the new one too, only this finds the job again.
+     */
+    async stranded(): Promise<boolean> {
+      if (running !== null) return false;
+      const [jobs, wakeUp] = await sql.read([
+        { sql: "SELECT 1 AS found FROM jobs WHERE status IN ('queued', 'running') LIMIT 1" },
+        {
+          sql: "SELECT 1 AS found FROM meta WHERE key = ?",
+          params: [options.wakeUpKey ?? NEXT_ALARM],
+        },
+      ]);
+      return jobs.length > 0 && wakeUp.length === 0;
+    },
     models: async () => {
       await configuration();
       return runtime.models();

@@ -9,15 +9,18 @@ import type { Scheduler } from "../ports.ts";
 /** The longest delay `setTimeout` accepts, in milliseconds (about 24.8 days). */
 const MAX_TIMEOUT = 2 ** 31 - 1;
 
-/** The waits before each retry of a failed alarm: from 2 seconds, doubling, six times. */
-export const RETRY_DELAYS = [2_000, 4_000, 8_000, 16_000, 32_000, 64_000];
+/**
+ * The waits before each retry of a failed alarm: from 2 seconds, doubling, then every five
+ * minutes. The last one repeats: the work is due until an alarm succeeds.
+ */
+export const RETRY_DELAYS = [2_000, 4_000, 8_000, 16_000, 32_000, 64_000, 300_000];
 
 /**
  * Calls `onAlarm` at the scheduled time. Only one wake-up is pending at a time; a new
  * `schedule()` replaces it. Delays longer than `setTimeout` allows are split. `onAlarm`
  * errors are passed to `onError`, and the alarm is tried again after each of
- * `retryDelays`, unless a new wake-up was scheduled meanwhile. `stop()` cancels it for good
- * (graceful shutdown).
+ * `retryDelays`, then after the last of them until it succeeds, unless a new wake-up was
+ * scheduled meanwhile. `stop()` cancels it for good (graceful shutdown).
  */
 export class TimerScheduler implements Scheduler {
   #timer: ReturnType<typeof setTimeout> | undefined;
@@ -95,7 +98,8 @@ export class TimerScheduler implements Scheduler {
     }
     run.catch((error) => {
       onError(error);
-      const wait = (this.options.retryDelays ?? RETRY_DELAYS)[attempt];
+      const delays = this.options.retryDelays ?? RETRY_DELAYS;
+      const wait = delays[Math.min(attempt, delays.length - 1)];
       // A wake-up scheduled meanwhile runs the work anyway.
       if (wait === undefined || this.#stopped || this.#timer !== undefined) return;
       const now = this.options.now ?? Date.now;

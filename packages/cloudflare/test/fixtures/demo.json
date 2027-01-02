@@ -10307,12 +10307,16 @@
           "value": "10"
         },
         {
+          "key": "checks_history",
+          "value": "136"
+        },
+        {
           "key": "revision",
           "value": "8"
         },
         {
-          "key": "checks_history",
-          "value": "136"
+          "key": "checks_rules",
+          "value": "1"
         }
       ],
       "proofread_translations": [],

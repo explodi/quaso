@@ -344,6 +344,21 @@ export const LLM_LIFECYCLE_CASES: { name: string; run(sql: Sql): Promise<void> }
     },
   },
   {
+    name: "a waiting job is stranded only while no wake-up is stored",
+    async run(sql) {
+      await seedJobRunner(sql);
+      const llm = createAsyncLlm(sql, {
+        provider: createFakeTranslator(),
+        scheduler: scheduler(),
+        clock: () => 200,
+        model: "test",
+      });
+      checkEqual(await llm.stranded(), true);
+      await llm.afterCreateJob();
+      checkEqual(await llm.stranded(), false);
+    },
+  },
+  {
     name: "upload scheduling failures are logged while job-creation scheduling failures propagate",
     async run(sql) {
       await seedJobRunner(sql);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /** The complete service composed from async batch operations on SQLite or D1. */
-import { refreshContextualChecks, withContextualChecks } from "./contextual_checks.ts";
+import { refreshChecksAtStart, withContextualChecks } from "./contextual_checks.ts";
 import { createQualityJobs } from "./quality_jobs.ts";
 import { SYSTEM } from "./api.ts";
 import { settingsFromData } from "./settings.ts";
@@ -31,7 +31,7 @@ export function createAsyncService(options: AsyncServiceOptions): Service {
   const clock = options.clock ?? Date.now;
   const logger = options.logger ?? silentLogger;
   const model = options.defaultModel ?? FALLBACK_MODEL;
-  const checkedSql = withContextualChecks(options.sql);
+  const checkedSql = withContextualChecks(options.sql, logger);
   // A whole project's progress is a few megabytes; the server peaks near half of its memory.
   const cache =
     options.cache ?? new MemoryCache({ budgetBytes: 32 * 1024 * 1024, defaultTtlMs: 5 * 60_000 });
@@ -154,7 +154,12 @@ export function createAsyncService(options: AsyncServiceOptions): Service {
     },
     async start() {
       const migrated = await initializeDatabase(options.sql, options);
-      await refreshContextualChecks(options.sql);
+      // Warnings are advice: a server that can't check them must still start.
+      try {
+        await refreshChecksAtStart(options.sql);
+      } catch (error) {
+        logger.error("Couldn't refresh the file-wide warnings at start", { error });
+      }
       await resume();
       logger.info("Service started", {
         schemaVersion: migrated.to,
@@ -169,7 +174,9 @@ export function createAsyncService(options: AsyncServiceOptions): Service {
         { sql: "SELECT CAST(value AS INTEGER) AS revision FROM meta WHERE key = 'revision'" },
       ]);
       const work: Promise<void>[] = [];
-      if (publication === null || (await publication.llmDue())) work.push(llm.alarm());
+      const jobsDue =
+        publication === null || (await publication.llmDue()) || (await llm.stranded());
+      if (jobsDue) work.push(llm.alarm());
       if (publication !== null) work.push(publication.alarm());
       await Promise.all(work);
       const [stored] = await sql.read([{ sql: "SELECT data FROM settings WHERE id = 1" }]);

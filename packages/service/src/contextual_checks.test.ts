@@ -2,7 +2,7 @@
 import { expect, test } from "vitest";
 import { openAsyncSqlite } from "./adapters/node_async_sqlite.ts";
 import { SYSTEM } from "./api.ts";
-import { refreshContextualChecks } from "./contextual_checks.ts";
+import { refreshContextualChecks, withContextualChecks } from "./contextual_checks.ts";
 import type { Sql, SqlRow, Statement } from "./ports.ts";
 import { createAsyncService } from "./service_async.ts";
 import { openNodeSqlite } from "./adapters/node_sqlite.ts";
@@ -217,6 +217,159 @@ test("a translation save reads the translations it can affect, not the whole pro
       (sql) => sql.includes("extra_checks") && !sql.includes("WITH scope"),
     );
     expect([scoped.length, whole.length]).toStrictEqual([1, 0]);
+  } finally {
+    opened.close();
+  }
+});
+
+/** A `Sql` that notes the statements it reads. */
+function recordingReads(sql: Sql) {
+  const reads: Statement[] = [];
+  const recording: Sql = {
+    ...sql,
+    read(statements) {
+      reads.push(...statements);
+      return sql.read(statements);
+    },
+  };
+  return { recording, reads };
+}
+const readsWarnings = (statement: Statement) => statement.sql.includes("extra_checks");
+const readsScope = (statement: Statement) => statement.sql.includes("WITH scope");
+const NO_TIMER = { schedule() {}, cancel() {} };
+
+/** A JSON file of `count` strings, each with its own text. */
+function fileOf(count: number, word: string) {
+  const entries = Array.from({ length: count }, (_, index) => [`key${index}`, `${word} ${index}`]);
+  return JSON.stringify(Object.fromEntries(entries));
+}
+
+test("a translation save lists each changed file once, however many strings changed", async () => {
+  const opened = openAsyncSqlite(":memory:");
+  const { recording, reads } = recordingReads(opened.sql);
+  try {
+    const service = await twoFileProject(recording);
+    reads.length = 0;
+    await service.importTranslations(SYSTEM, {
+      language: "de",
+      as: "blue",
+      overwrite: true,
+      files: [{ path: "menu.json", content: '{"open":"Auf","start":"Los","quit":"Ende"}' }],
+    });
+    expect(reads.filter(readsScope).map((statement) => statement.params?.[0])).toStrictEqual([
+      "[1]",
+    ]);
+  } finally {
+    opened.close();
+  }
+});
+
+test("a language with many changed strings is read whole, in one answer", async () => {
+  const opened = openAsyncSqlite(":memory:");
+  const { recording, reads } = recordingReads(opened.sql);
+  try {
+    const service = createAsyncService({ sql: recording, scheduler: NO_TIMER, secretKey: "test" });
+    await service.start();
+    await service.upload(SYSTEM, {
+      files: [{ path: "big.json", repoPath: "big.json", content: fileOf(1001, "Text") }],
+      languages: ["de"],
+    });
+    reads.length = 0;
+    await service.importTranslations(SYSTEM, {
+      language: "de",
+      as: "blue",
+      files: [{ path: "big.json", content: fileOf(1001, "Wort") }],
+    });
+    const warnings = reads.filter(readsWarnings);
+    expect([warnings.length, warnings.filter(readsScope).length]).toStrictEqual([1, 0]);
+    expect(warnings[0].params).toStrictEqual(["de"]);
+  } finally {
+    opened.close();
+  }
+});
+
+test("a check that fails after a commit doesn't fail the write, and the next write repeats it", async () => {
+  const opened = openAsyncSqlite(":memory:");
+  let offline = false;
+  const failing: Sql = {
+    ...opened.sql,
+    async read(statements) {
+      if (offline && statements.some(readsScope)) throw new Error("offline");
+      return opened.sql.read(statements);
+    },
+  };
+  try {
+    const service = await twoFileProject(failing);
+    offline = true;
+    const imported = await service.importTranslations(SYSTEM, {
+      language: "de",
+      as: "blue",
+      overwrite: true,
+      files: [{ path: "menu.json", content: '{"quit":"beginnen"}' }],
+    });
+    expect(imported.imported).toBe(1);
+    const [behind] = await opened.sql.read([EXTRA_CHECKS]);
+    expect(warned(behind)).toStrictEqual(["1 de", "4 de", "4 fr", "5 fr"]);
+
+    offline = false;
+    await service.importTranslations(SYSTEM, {
+      language: "fr",
+      as: "blue",
+      files: [{ path: "menu.json", content: '{"open":"Ouvrir"}' }],
+    });
+    const caughtUp = await storedAndFull(opened.sql);
+    expect(caughtUp.stored).toStrictEqual(caughtUp.full);
+    expect(warned(caughtUp.full)).toStrictEqual(["1 de", "2 de", "3 de", "4 de", "4 fr", "5 fr"]);
+  } finally {
+    opened.close();
+  }
+});
+
+test("a write of a file's context checks no translation again", async () => {
+  const opened = openAsyncSqlite(":memory:");
+  const { recording, reads } = recordingReads(opened.sql);
+  try {
+    await twoFileProject(opened.sql);
+    const [[{ revision }]] = await opened.sql.read([
+      { sql: "SELECT CAST(value AS INTEGER) AS revision FROM meta WHERE key = 'revision'" },
+    ]);
+    await withContextualChecks(recording).commit(Number(revision), [
+      { sql: "UPDATE files SET generated_context = ? WHERE id = ?", params: ["The main menu.", 1] },
+    ]);
+    expect(reads.filter(readsWarnings)).toStrictEqual([]);
+  } finally {
+    opened.close();
+  }
+});
+
+test("a restart checks nothing again while the stored warnings are up to date", async () => {
+  const opened = openAsyncSqlite(":memory:");
+  const { recording, reads } = recordingReads(opened.sql);
+  try {
+    await twoFileProject(opened.sql);
+    await createAsyncService({ sql: recording, scheduler: NO_TIMER, secretKey: "test" }).start();
+    expect(reads.filter(readsWarnings)).toStrictEqual([]);
+  } finally {
+    opened.close();
+  }
+});
+
+test("a database new to this version's rules is checked again at start, a language at a time", async () => {
+  const opened = openAsyncSqlite(":memory:");
+  const { recording, reads } = recordingReads(opened.sql);
+  try {
+    await twoFileProject(opened.sql);
+    await opened.sql.migrate([
+      { sql: "DELETE FROM meta WHERE key = 'checks_rules'" },
+      { sql: "UPDATE translations SET extra_checks = '[]'" },
+    ]);
+    await createAsyncService({ sql: recording, scheduler: NO_TIMER, secretKey: "test" }).start();
+    expect(reads.filter(readsWarnings).map((statement) => statement.params)).toStrictEqual([
+      ["de"],
+      ["fr"],
+    ]);
+    const [stored] = await opened.sql.read([EXTRA_CHECKS]);
+    expect(warned(stored)).toStrictEqual(["1 de", "4 de", "4 fr", "5 fr"]);
   } finally {
     opened.close();
   }

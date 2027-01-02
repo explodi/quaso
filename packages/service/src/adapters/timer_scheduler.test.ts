@@ -110,7 +110,7 @@ test("onAlarm errors go to onError", async () => {
   }
 });
 
-test("a failed alarm is tried again after each retry delay, then given up", async () => {
+test("a failed alarm is tried again after each retry delay, then after the last one", async () => {
   const errors: string[] = [];
   let calls = 0;
   const scheduler = new TimerScheduler(
@@ -120,31 +120,26 @@ test("a failed alarm is tried again after each retry delay, then given up", asyn
     },
     { onError: (error) => errors.push((error as Error).message), retryDelays: [5, 5, 5] },
   );
-  const giveUp = new TimerScheduler(() => Promise.reject(new Error("down")), {
-    onError: () => {},
-    retryDelays: [5, 5],
-  });
-  let giveUpCalls = 0;
-  const counting = new TimerScheduler(
+  let outageCalls = 0;
+  const longOutage = new TimerScheduler(
     () => {
-      giveUpCalls++;
-      return giveUp.onAlarm();
+      outageCalls++;
+      return outageCalls < 5 ? Promise.reject(new Error("down")) : Promise.resolve();
     },
     { onError: () => {}, retryDelays: [5, 5] },
   );
   try {
     scheduler.schedule(0);
-    counting.schedule(0);
+    longOutage.schedule(0);
     await wait(100);
     expect(calls, "two failures, then success").toBe(3);
     expect(errors).toStrictEqual(["gemini 503 #1", "gemini 503 #2"]);
     expect(scheduler.pending).toBe(false);
-    expect(giveUpCalls, "the first run and two retries").toBe(3);
-    expect(counting.pending).toBe(false);
+    expect(outageCalls, "four failures outlast the two delays, then success").toBe(5);
+    expect(longOutage.pending).toBe(false);
   } finally {
     scheduler.stop();
-    giveUp.stop();
-    counting.stop();
+    longOutage.stop();
   }
 });
 
