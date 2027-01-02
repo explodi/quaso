@@ -4,7 +4,7 @@ import { createPublisher } from "./publisher.ts";
 import { DAY_MS } from "./file_retention.ts";
 import type { Clock, Logger, Scheduler, Sql, Statement, Store } from "./ports.ts";
 import { NEXT_ALARM } from "./wakeups.ts";
-import { withRetries } from "./write.ts";
+import { RevisionConflict, withRetries } from "./write.ts";
 
 export const LLM_ALARM = "llm_alarm";
 export const PUBLISH_PENDING = "publish_pending";
@@ -53,30 +53,49 @@ export function createPublication(
       },
     };
   }
-  function rearm(): Promise<void> {
+  function earliestDeadline(): Promise<number | null> {
+    return withRetries(sql, state, (current) => {
+      const stored = current.next === null ? null : String(current.next);
+      return {
+        statements:
+          stored === current.armed
+            ? []
+            : stored === null
+              ? [{ sql: "DELETE FROM meta WHERE key = ?", params: [NEXT_ALARM] }]
+              : [
+                  {
+                    sql: "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                    params: [NEXT_ALARM, stored],
+                  },
+                ],
+        result: current.next,
+      };
+    });
+  }
+  /** Arms the host for the earliest stored deadline, or for `requested` if that is sooner. */
+  function rearm(requested: number | null = null): Promise<void> {
     const result = arming.then(async () => {
-      const next = await withRetries(sql, state, (current) => {
-        const stored = current.next === null ? null : String(current.next);
-        return {
-          statements:
-            stored === current.armed
-              ? []
-              : stored === null
-                ? [{ sql: "DELETE FROM meta WHERE key = ?", params: [NEXT_ALARM] }]
-                : [
-                    {
-                      sql: "INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
-                      params: [NEXT_ALARM, stored],
-                    },
-                  ],
-          result: current.next,
-        };
-      });
-      if (next === null) await host.cancel();
-      else await host.schedule(next);
+      let stored: number | null;
+      try {
+        stored = await earliestDeadline();
+      } catch (error) {
+        // The deadlines can't be read now: an alarm soon reads them again.
+        await host.schedule(options.clock() + PUBLISH_QUIET_MS);
+        throw error;
+      }
+      const times = [stored, requested].filter((at): at is number => at !== null);
+      if (times.length === 0) await host.cancel();
+      else await host.schedule(Math.min(...times));
     });
     arming = result.catch(() => {});
     return result;
+  }
+  async function armAfterWrite() {
+    try {
+      await rearm();
+    } catch (error) {
+      options.logger.error("Couldn't arm publication; its deadline remains stored", { error });
+    }
   }
   async function runReconciliation() {
     const before = (await state()).state;
@@ -164,19 +183,23 @@ export function createPublication(
         ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
         params: [NEXT_ALARM, LLM_ALARM, PUBLISH_PENDING, FILE_SWEEP],
       };
-      // One guard advance prevents scheduler metadata from consuming worker retry slots.
-      const committed = await sql.commit(revision, [...statements, pending, deadline]);
+      let committed: number;
       try {
-        await rearm();
+        // One guard advance prevents scheduler metadata from consuming worker retry slots.
+        committed = await sql.commit(revision, [...statements, pending, deadline]);
       } catch (error) {
-        options.logger.error("Couldn't arm publication; its deadline remains stored", { error });
+        // An answer can be lost after the commit was stored: its deadline still needs a timer.
+        if (!(error instanceof RevisionConflict)) await armAfterWrite();
+        throw error;
       }
+      await armAfterWrite();
       return committed;
     },
   };
   return {
     sql: tracked,
-    llmScheduler: { schedule: () => rearm(), cancel: () => rearm() } satisfies Scheduler,
+    // A requested time is sooner than every stored one only when it couldn't be stored.
+    llmScheduler: { schedule: (at) => rearm(at), cancel: () => rearm() } satisfies Scheduler,
     get busy() {
       return publishing !== null;
     },
@@ -190,7 +213,11 @@ export function createPublication(
       const current = (await state()).state;
       const publishDue = current.pending !== null && current.pending.due <= options.clock();
       const sweepDue = current.sweep !== null && current.sweep <= options.clock();
-      if (publishDue || sweepDue) await reconcile();
+      if (publishDue || sweepDue) return reconcile();
+      // The host's timer is spent, so a deadline still ahead needs a new one. A deadline
+      // that is past belongs to an LLM run, which arms the timer itself when it ends.
+      const ahead = current.next !== null && current.next > options.clock();
+      if (ahead) await rearm();
     },
     async llmDue(): Promise<boolean> {
       const llm = (await state()).state.llm;

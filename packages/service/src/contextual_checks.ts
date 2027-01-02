@@ -49,7 +49,7 @@ const CHANGED_SCOPE = `WITH scope (string_id, by_file, by_source) AS (
   WHERE ${TRANSLATABLE}
   GROUP BY t.string_id`;
 
-/** The changed strings of a language beyond which the whole language is read instead. */
+/** The changed English texts of a language beyond which the whole language is read instead. */
 const MAX_SCOPED_CHANGES = 1_000;
 /** The changes waiting for a check beyond which every language is checked instead. */
 const MAX_PENDING_CHANGES = 10_000;
@@ -67,7 +67,7 @@ const LATEST_HISTORY: Statement = { sql: "SELECT COALESCE(MAX(id), 0) AS id FROM
  * Raise this number when a file-wide check changes what it reports: every translation is then
  * checked again at the next start.
  */
-export const CHECKS_RULES = 1;
+const CHECKS_RULES = 1;
 /**
  * The `meta` key of the last full pass: the rules number it ran with. A write that needs a full
  * pass stores a mark of its own there, in its own commit. A pass that fails, or that a later

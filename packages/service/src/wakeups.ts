@@ -90,10 +90,17 @@ export function createAsyncWakeUps(sql: Sql, scheduler: Scheduler, key = NEXT_AL
       }),
     schedule: (at: number) =>
       serialize(async () => {
-        const next = await withRetries(sql, snapshot, (state) => {
-          const next = state.at === null ? at : Math.min(at, state.at);
-          return { statements: next === state.at ? [] : storedTime(next), result: next };
-        });
+        let next: number;
+        try {
+          next = await withRetries(sql, snapshot, (state) => {
+            const next = state.at === null ? at : Math.min(at, state.at);
+            return { statements: next === state.at ? [] : storedTime(next), result: next };
+          });
+        } catch (error) {
+          // The time isn't stored, but the host can still call: its alarm finds the work.
+          await arm(at).catch(() => {});
+          throw error;
+        }
         // Re-arm even an unchanged time: a previous scheduler call may have failed.
         await arm(next);
       }),

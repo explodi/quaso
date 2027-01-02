@@ -131,6 +131,113 @@ export const PUBLICATION_CASES: { name: string; run(sql: Sql): Promise<void> }[]
     },
   },
   {
+    name: "a write whose warnings check fails is stored and arms its publication",
+    async run(sql) {
+      let offline = false;
+      const failing: Sql = {
+        ...sql,
+        async read(statements) {
+          const checksWarnings = statements.some((statement) =>
+            statement.sql.includes("WITH scope"),
+          );
+          if (offline && checksWarnings) throw new Error("offline");
+          return sql.read(statements);
+        },
+      };
+      const { api, time, calls } = setup(failing);
+      await api.start();
+      await api.upload(SYSTEM, { files: [FILE], languages: ["de"] });
+      offline = true;
+      time.now = 200;
+      const imported = await api.importTranslations(SYSTEM, {
+        language: "de",
+        as: "blue",
+        files: [{ path: "menu.json", content: '{"hello":"Hallo"}' }],
+      });
+      checkEqual(imported.imported, 1);
+      checkEqual((await pending(sql))?.due, 5200);
+      checkEqual(calls.at(-1), 5200);
+    },
+  },
+  {
+    name: "a write whose deadline can't be read back gets an alarm five seconds later",
+    async run(sql) {
+      let offline = false;
+      const failing: Sql = {
+        ...sql,
+        async read(statements) {
+          const readsDeadlines = statements.some((statement) =>
+            statement.params?.includes(PUBLISH_PENDING),
+          );
+          if (offline && readsDeadlines) throw new Error("offline");
+          return sql.read(statements);
+        },
+      };
+      const { api, time, calls } = setup(failing);
+      await api.start();
+      offline = true;
+      time.now = 200;
+      await api.upload(SYSTEM, { files: [FILE], languages: ["de"] });
+      checkEqual(calls.at(-1), 5200);
+      offline = false;
+      time.now = 5200;
+      await api.alarm();
+      checkEqual(await versionCount(sql), 1);
+    },
+  },
+  {
+    name: "a write whose answer is lost after it was stored still arms its publication",
+    async run(sql) {
+      let lose = false;
+      const lossy: Sql = {
+        ...sql,
+        async commit(revision, statements) {
+          const committed = await sql.commit(revision, statements);
+          const writesStrings = statements.some((statement) =>
+            statement.sql.includes("INTO strings"),
+          );
+          if (lose && writesStrings) throw new Error("The answer was lost");
+          return committed;
+        },
+      };
+      const { api, time, calls } = setup(lossy);
+      await api.start();
+      lose = true;
+      time.now = 200;
+      await fail(() => api.upload(SYSTEM, { files: [FILE], languages: ["de"] }));
+      checkEqual((await pending(sql))?.due, 5200);
+      checkEqual(calls.at(-1), 5200);
+    },
+  },
+  {
+    name: "a job whose wake-up can't be stored still gets an alarm and runs",
+    async run(sql) {
+      let offline = false;
+      const failing: Sql = {
+        ...sql,
+        async read(statements) {
+          const decidesWakeUp = statements.some((statement) =>
+            statement.sql.includes("status = 'queued' LIMIT 1"),
+          );
+          if (offline && decidesWakeUp) throw new Error("offline");
+          return sql.read(statements);
+        },
+      };
+      const provider = scriptedProvider();
+      const { api, time, calls } = setup(failing, { provider, llmConcurrency: 1 });
+      await api.start();
+      await api.upload(SYSTEM, { files: [FILE], languages: ["de"] });
+      await api.alarm();
+      offline = true;
+      time.now = 200;
+      await fail(() => api.createJob(SYSTEM, { retranslate: true }));
+      checkEqual(calls.at(-1), 200);
+      offline = false;
+      await api.alarm();
+      checkEqual(provider.requests.length, 2);
+    },
+  },
+  {
     name: "a job continues at the next alarm after the database refused its run and its new wake-up",
     async run(sql) {
       let offline = false;
@@ -232,16 +339,18 @@ export const PUBLICATION_CASES: { name: string; run(sql: Sql): Promise<void> }[]
     },
   },
   {
-    name: "uploads persist a five-second debounce and early alarms leave it pending",
+    name: "uploads persist a five-second debounce and an early alarm arms it again",
     async run(sql) {
-      const { api, time, store } = setup(sql);
+      const { api, time, store, calls } = setup(sql);
       await api.start();
       await api.upload(SYSTEM, { files: [FILE], languages: ["de"] });
       checkEqual((await pending(sql))?.due, 5100);
       checkEqual((await api.getHealth(SYSTEM, {})).nextWakeUp, 5100);
+      const armedBefore = calls.length;
       time.now = 5099;
       await api.alarm();
       checkEqual(await versionCount(sql), 0);
+      checkEqual(calls.slice(armedBefore), [5100]);
       time.now = 5100;
       await api.alarm();
       checkEqual(await versionCount(sql), 1);

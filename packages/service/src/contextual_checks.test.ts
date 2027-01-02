@@ -5,6 +5,7 @@ import { SYSTEM } from "./api.ts";
 import { refreshContextualChecks, withContextualChecks } from "./contextual_checks.ts";
 import type { Sql, SqlRow, Statement } from "./ports.ts";
 import { createAsyncService } from "./service_async.ts";
+import { RevisionConflict } from "./write.ts";
 import { openNodeSqlite } from "./adapters/node_sqlite.ts";
 import { migrate } from "./migrate.ts";
 import { MIGRATION_1 } from "./migrations/001_initial.ts";
@@ -348,6 +349,26 @@ test("a write of a file's context checks no translation again", async () => {
   }
 });
 
+test("a server starts although its warnings can't be checked", async () => {
+  const opened = openAsyncSqlite(":memory:");
+  const failing: Sql = {
+    ...opened.sql,
+    async read(statements) {
+      const checksWarnings = statements.some(
+        (statement) => readsWarnings(statement) || statement.params?.[0] === "checks_full_pass",
+      );
+      if (checksWarnings) throw new Error("offline");
+      return opened.sql.read(statements);
+    },
+  };
+  try {
+    const service = createAsyncService({ sql: failing, scheduler: NO_TIMER, secretKey: "test" });
+    expect((await service.start()).created).toBe(true);
+  } finally {
+    opened.close();
+  }
+});
+
 test("a restart checks nothing again while the stored warnings are up to date", async () => {
   const opened = openAsyncSqlite(":memory:");
   const { recording, reads } = recordingReads(opened.sql);
@@ -438,6 +459,33 @@ test("a full pass that a source write overtakes is not recorded", async () => {
     expect(await opened.sql.read([FULL_PASS])).toStrictEqual([
       [{ value: "owed since revision 99" }],
     ]);
+  } finally {
+    opened.close();
+  }
+});
+
+test("warnings that another write overtakes are read and stored again", async () => {
+  const opened = openAsyncSqlite(":memory:");
+  let overtake = true;
+  const contended: Sql = {
+    ...opened.sql,
+    async commit(revision, statements) {
+      const storesWarnings = statements.some((statement) =>
+        statement.sql.includes("SET extra_checks"),
+      );
+      if (overtake && storesWarnings) {
+        overtake = false;
+        throw new RevisionConflict();
+      }
+      return opened.sql.commit(revision, statements);
+    },
+  };
+  try {
+    await twoFileProject(opened.sql);
+    await opened.sql.migrate([{ sql: "UPDATE translations SET extra_checks = '[]'" }]);
+    await refreshContextualChecks(contended);
+    const [stored] = await opened.sql.read([EXTRA_CHECKS]);
+    expect(warned(stored)).toStrictEqual(["1 de", "4 de", "4 fr", "5 fr"]);
   } finally {
     opened.close();
   }

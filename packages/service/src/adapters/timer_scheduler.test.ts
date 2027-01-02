@@ -65,6 +65,29 @@ test("a new schedule replaces the pending one; cancel and stop clear it", async 
   }
 });
 
+test("a timer that fires before its time waits for the clock", async () => {
+  let now = 0;
+  let calls = 0;
+  const scheduler = new TimerScheduler(
+    () => {
+      calls++;
+      return Promise.resolve();
+    },
+    { now: () => now },
+  );
+  try {
+    scheduler.schedule(5);
+    await wait(30);
+    expect(calls, "the timer fired, but the clock hasn't reached the time").toBe(0);
+    expect(scheduler.pending).toBe(true);
+    now = 5;
+    await wait(30);
+    expect(calls).toBe(1);
+  } finally {
+    scheduler.stop();
+  }
+});
+
 test("long delays are split into timers the runtime accepts", async () => {
   let now = 0;
   let calls = 0;
@@ -143,22 +166,38 @@ test("a failed alarm is tried again after each retry delay, then after the last 
   }
 });
 
-test("a wake-up scheduled during a failing alarm replaces its retry", async () => {
+test("a wake-up scheduled far ahead during a failing alarm doesn't put off its retry", async () => {
   let calls = 0;
   const scheduler: TimerScheduler = new TimerScheduler(
     () => {
       calls++;
-      if (calls === 1) scheduler.schedule(Date.now() + 1000);
-      return Promise.reject(new Error("failed"));
+      scheduler.schedule(Date.now() + 1000);
+      return calls === 1 ? Promise.reject(new Error("failed")) : Promise.resolve();
     },
     { onError: () => {}, retryDelays: [5] },
   );
   try {
     scheduler.schedule(0);
     await wait(40);
-    expect(calls, "no retry: the new wake-up is pending").toBe(1);
-    expect(scheduler.pending).toBe(true);
+    expect(calls, "the first run and its retry").toBe(2);
+    expect(scheduler.pending, "the far wake-up is still armed").toBe(true);
   } finally {
     scheduler.stop();
   }
+});
+
+test("stop cancels a pending retry", async () => {
+  let calls = 0;
+  const scheduler = new TimerScheduler(
+    () => {
+      calls++;
+      return Promise.reject(new Error("failed"));
+    },
+    { onError: () => {}, retryDelays: [20] },
+  );
+  scheduler.schedule(0);
+  await wait(10);
+  scheduler.stop();
+  await wait(40);
+  expect(calls, "no retry after stop").toBe(1);
 });

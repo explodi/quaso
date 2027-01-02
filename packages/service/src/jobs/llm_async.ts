@@ -19,7 +19,8 @@ export function createAsyncLlm(
 ) {
   const clock = options.clock ?? Date.now;
   const logger = options.logger ?? silentLogger;
-  const wakeUps = createAsyncWakeUps(sql, options.scheduler, options.wakeUpKey);
+  const wakeUpKey = options.wakeUpKey ?? NEXT_ALARM;
+  const wakeUps = createAsyncWakeUps(sql, options.scheduler, wakeUpKey);
   const runtime = new StoredLlm({
     ...options,
     model: options.model ?? FALLBACK_MODEL,
@@ -67,10 +68,7 @@ export function createAsyncLlm(
       if (running !== null) return false;
       const [jobs, wakeUp] = await sql.read([
         { sql: "SELECT 1 AS found FROM jobs WHERE status IN ('queued', 'running') LIMIT 1" },
-        {
-          sql: "SELECT 1 AS found FROM meta WHERE key = ?",
-          params: [options.wakeUpKey ?? NEXT_ALARM],
-        },
+        { sql: "SELECT 1 AS found FROM meta WHERE key = ?", params: [wakeUpKey] },
       ]);
       return jobs.length > 0 && wakeUp.length === 0;
     },

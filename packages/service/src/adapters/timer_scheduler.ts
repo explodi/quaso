@@ -16,14 +16,18 @@ const MAX_TIMEOUT = 2 ** 31 - 1;
 export const RETRY_DELAYS = [2_000, 4_000, 8_000, 16_000, 32_000, 64_000, 300_000];
 
 /**
- * Calls `onAlarm` at the scheduled time. Only one wake-up is pending at a time; a new
- * `schedule()` replaces it. Delays longer than `setTimeout` allows are split. `onAlarm`
- * errors are passed to `onError`, and the alarm is tried again after each of
- * `retryDelays`, then after the last of them until it succeeds, unless a new wake-up was
- * scheduled meanwhile. `stop()` cancels it for good (graceful shutdown).
+ * Calls `onAlarm` at the scheduled time, never before it. Only one wake-up is pending at a
+ * time; a new `schedule()` replaces it. Delays longer than `setTimeout` allows are split.
+ * `onAlarm` errors are passed to `onError`, and the alarm is tried again after each of
+ * `retryDelays`, then after the last of them, until an alarm succeeds. The retry has a timer
+ * of its own: a wake-up scheduled meanwhile, however far away, doesn't put it off.
+ * `stop()` cancels both for good (graceful shutdown).
  */
 export class TimerScheduler implements Scheduler {
   #timer: ReturnType<typeof setTimeout> | undefined;
+  #retry: ReturnType<typeof setTimeout> | undefined;
+  /** The alarms that failed in a row. */
+  #failures = 0;
   #stopped = false;
 
   readonly onAlarm: () => Promise<void>;
@@ -64,6 +68,12 @@ export class TimerScheduler implements Scheduler {
   stop(): void {
     this.#stopped = true;
     this.cancel();
+    this.#forgetRetry();
+  }
+
+  #forgetRetry(): void {
+    if (this.#retry !== undefined) clearTimeout(this.#retry);
+    this.#retry = undefined;
   }
 
   /** Whether a wake-up is pending. */
@@ -72,7 +82,7 @@ export class TimerScheduler implements Scheduler {
   }
 
   /** Sets a timer for `at`, or for the longest delay allowed on the way there. */
-  #arm(at: number, attempt = 0): void {
+  #arm(at: number): void {
     const now = this.options.now ?? Date.now;
     const limit = Math.min(this.options.maxDelay ?? MAX_TIMEOUT, MAX_TIMEOUT);
     const delay = Math.max(0, at - now());
@@ -80,15 +90,17 @@ export class TimerScheduler implements Scheduler {
       () => {
         this.#timer = undefined;
         if (this.#stopped) return;
-        if (delay > limit && now() < at) return this.#arm(at, attempt);
-        this.#fire(attempt);
+        // A long delay comes in parts, and a timer can fire a little early: an alarm before
+        // its time finds nothing due, and nothing would call it again.
+        if (now() < at) return this.#arm(at);
+        this.#fire();
       },
       Math.min(delay, limit),
     );
   }
 
   /** Runs `onAlarm`, and arms a retry if it fails. */
-  #fire(attempt: number): void {
+  #fire(): void {
     const onError = this.options.onError ?? ((error) => console.error("Alarm failed:", error));
     let run: Promise<void>;
     try {
@@ -96,14 +108,24 @@ export class TimerScheduler implements Scheduler {
     } catch (error) {
       run = Promise.reject(error);
     }
-    run.catch((error) => {
-      onError(error);
-      const delays = this.options.retryDelays ?? RETRY_DELAYS;
-      const wait = delays[Math.min(attempt, delays.length - 1)];
-      // A wake-up scheduled meanwhile runs the work anyway.
-      if (wait === undefined || this.#stopped || this.#timer !== undefined) return;
-      const now = this.options.now ?? Date.now;
-      this.#arm(now() + wait, attempt + 1);
-    });
+    run.then(
+      () => {
+        // An alarm runs all the work that is due, the failed run's too.
+        this.#failures = 0;
+        this.#forgetRetry();
+      },
+      (error) => {
+        onError(error);
+        const delays = this.options.retryDelays ?? RETRY_DELAYS;
+        const wait = delays[Math.min(this.#failures, delays.length - 1)];
+        const retryArmed = this.#retry !== undefined;
+        if (wait === undefined || this.#stopped || retryArmed) return;
+        this.#failures++;
+        this.#retry = setTimeout(() => {
+          this.#retry = undefined;
+          if (!this.#stopped) this.#fire();
+        }, wait);
+      },
+    );
   }
 }
