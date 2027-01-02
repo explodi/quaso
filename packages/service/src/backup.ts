@@ -37,7 +37,7 @@ import { DATABASE_VERSION, MIGRATIONS, BATCH_MIGRATIONS } from "./migrations.ts"
 import type { Clock, Sql, Statement, SyncSql, SqlRow, SqlValue } from "./ports.ts";
 import { permissionReadStatements, permissionsFromRows } from "./permissions.ts";
 import { SETUP_TOKEN } from "./accounts.ts";
-import { CHECKS_CHECKPOINT } from "./contextual_checks.ts";
+import { CHECKS_CHECKPOINT, FULL_PASS_META } from "./contextual_checks.ts";
 import { constantTimeEqualText } from "./passwords.ts";
 import { setupRequired } from "./users.ts";
 
@@ -60,7 +60,8 @@ export const LAST_BACKUP_META = "last_backup";
  * only matters until the first administrator exists), and the last backup (a file of this
  * instance's setup, which the instance a backup moves to doesn't have). Runtime
  * publication and alarm deadlines are rebuilt from restored data and jobs, and the contextual
- * checks' checkpoint is deleted when a restore finishes, so they're all checked again.
+ * checks' checkpoint is deleted when a restore finishes, so they're all checked again, by the
+ * rules of the instance that restores.
  */
 const PRIVATE_META: readonly string[] = [
   RESTORE_META,
@@ -71,6 +72,7 @@ const PRIVATE_META: readonly string[] = [
   "file_sweep",
   "next_alarm",
   CHECKS_CHECKPOINT,
+  FULL_PASS_META,
 ];
 
 /** `meta` keys a restore never writes: the schema version is the migrations' business. */
